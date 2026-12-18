@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Solve nine live SQL challenges in your browser. Create materialized views and compare their results as shipments, prices and shipping routes change.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<meta name="description" content="Solve nine streaming challenges in SQL, Rust, Python or DDIR. Write a dataflow and compare its results as shipments, prices and shipping routes change.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
 <title>Dataflotilla · Streaming challenges</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
@@ -15,7 +15,7 @@
 <!-- header -->
 <main class="wrap">
 <section class="intro">
-<div><p class="eyebrow">Learn live SQL &nbsp; / &nbsp; In your browser</p><h1>Streaming challenges</h1></div>
+<div><p class="eyebrow">Learn live dataflows &nbsp; / &nbsp; In your browser</p><h1>Streaming challenges</h1></div>
 <div class="journey"><span id="progress">0 of 9 solved</span><nav id="levels" aria-label="Challenges"></nav></div>
 </section>
 <div class="arena">
@@ -25,12 +25,15 @@
 <div id="goal"></div>
 </section>
 <section class="card editor">
-<div class="heading"><h2>Your SQL</h2><div class="tools">
+<div class="heading"><div id="languages" role="group" aria-label="Challenge language">
+<button data-lang="sql">SQL</button><button data-lang="ddir">DDIR</button><button data-lang="rust">Rust</button><button data-lang="python">Python</button>
+</div><div class="tools">
 <button id="schema">Schema</button><button id="draft" hidden>Draft</button><button id="solution" hidden>My solution</button></div></div>
-<div class="code"><div><b>CREATE MATERIALIZED VIEW</b> answer <b>AS</b></div>
+<div id="sql-box" class="code"><div><b>CREATE MATERIALIZED VIEW</b> answer <b>AS</b></div>
 <textarea id="sql" aria-label="Challenge SQL" autocapitalize="off" autocomplete="off" rows="6" spellcheck="false"></textarea></div>
+<div id="code" hidden></div>
 <div class="apply">
-<div class="check-status"><div id="notice" role="status">Opening the SQL engine…</div>
+<div class="check-status"><div id="notice" role="status">Opening the engine…</div>
 <progress id="replay" aria-label="Snapshots checked" hidden></progress></div>
 <button id="run" title="Ctrl or ⌘ + Enter" disabled>Run &amp; check</button>
 </div>
@@ -60,7 +63,7 @@
 <a href="./database.html#guide">Guided SQL tour</a><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
 <dialog id="definitions" aria-labelledby="schema-title">
 <form method="dialog"><button aria-label="Close schema">×</button></form>
-<h2 id="schema-title">Source schema</h2>
+<h2 id="schema-title">Schema &amp; syntax</h2>
 <pre id="ddl"></pre>
 <p id="returns"></p>
 </dialog>

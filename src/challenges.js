@@ -236,22 +236,23 @@ function advance(db,state,[table,key,values]) {
   const [pk,...cols]=fields[table];
   const where=' WHERE '+pk+' = '+literal(key);
   const i=rows.findIndex(r=>r[0]===key);
+  const previous=rows[i];
   let action;
   if (!values) {
     action='Delete';
-    db.execute('DELETE FROM '+table+where);
+    db?.execute('DELETE FROM '+table+where);
     rows.splice(i,1);
   } else if(i===-1) {
     action='Insert';
-    db.execute('INSERT INTO '+table+' VALUES '+tuple([key,...values]));
+    db?.execute('INSERT INTO '+table+' VALUES '+tuple([key,...values]));
     rows.push([key,...values]);
     rows.sort(([a],[b])=>a-b);
   } else {
     action='Update';
-    db.execute('UPDATE '+table+' SET '+cols.map((col,j)=>col+' = '+literal(values[j])).join(', ')+where);
+    db?.execute('UPDATE '+table+' SET '+cols.map((col,j)=>col+' = '+literal(values[j])).join(', ')+where);
     rows[i]=[key,...values];
   }
-  return {action,table,key,values};
+  return {action,table,key,values,previous};
 }
 
 // Keep a bag of subscribed rows. Large integers must never round through Number.
@@ -285,45 +286,75 @@ export function compare(expected,actual,columns) {
   return pairs;
 }
 
-export function install(db,task,sql,variant) {
+export function inputSchemas(task) {
+  return Object.fromEntries(sources(task).map(({name,types})=>[
+    name,Object.entries(types).map(([name,type])=>({name,ty:type.startsWith('TEXT')?'Text':'Int'}))
+  ]));
+}
+
+export function install(db,task,program,variant) {
   const {initial:state,events}=route(task,variant);
-  initialize(db,task,state);
-  let sub;
-  if(sql!==null) {
-    db.execute('CREATE MATERIALIZED VIEW answer AS '+sql);
+  // Preserve the original SQL materialized view and subscription path.
+  // Non-SQL programs consume the same mutations through the flow reactor.
+  const flow=program!==null && typeof program!=='string';
+  let sub,columns;
+  if(flow) {
+    columns=db.installFlow(program).columns;
+  } else if(program!==null) {
+    initialize(db,task,state);
+    db.execute('CREATE MATERIALIZED VIEW answer AS '+program);
     sub=db.subscribe('answer');
+    columns=sub.columns;
   }
   const bag=new Map();
   let tick=0;
   function frame(change) {
     const expected=task.expected(state);
-    if(!sub) return {state,change,variant,epoch:tick+(task.rates?2:1),expected};
-    const batch=sub.next();
-    if(!batch) throw Error('Missing view update.');
-    for(const {values,diff} of batch.rows) {
-      const key=keyOf(values);
-      const n=(bag.get(key)?.diff??0)+diff;
-      if(n<0) throw Error('Unexpected negative row count.');
-      if(n) bag.set(key,{values,diff:n});
-      else bag.delete(key);
+    let epoch=tick+(task.rates?2:1),actual;
+    if(program===null) return {state,change,variant,epoch,expected};
+    if(flow) {
+      const changes={};
+      if(change) {
+        const {table,key,values,previous}=change;
+        changes[table]=[];
+        if(previous) changes[table].push({values:previous,diff:-1});
+        if(values) changes[table].push({values:[key,...values],diff:1});
+      } else {
+        for(const name of Object.keys(program.schemas))
+          changes[name]=state[name].map(values=>({values,diff:1}));
+      }
+      actual=db.advanceFlow(changes).result;
+      if(actual.some(row=>row.diff<0)) throw Error('Unexpected negative row count.');
+    } else {
+      const batch=sub.next();
+      if(!batch) throw Error('Missing view update.');
+      epoch=batch.epoch;
+      for(const {values,diff} of batch.rows) {
+        const key=keyOf(values);
+        const n=BigInt(bag.get(key)?.diff??0)+BigInt(diff);
+        if(n<0n) throw Error('Unexpected negative row count.');
+        if(n) bag.set(key,{values,diff:n<=Number.MAX_SAFE_INTEGER?Number(n):n});
+        else bag.delete(key);
+      }
+      actual=[...bag.values()];
     }
-    const pairs=compare(expected,[...bag.values()],sub.columns);
+    const pairs=compare(expected,actual,columns);
     const different=pairs.filter(p=>!p.matches).length;
-    return {state,change,tick,variant,epoch:batch.epoch,different,
-      pairs:pairs.slice(0,50),total:pairs.length,columns:sub.columns.map(c=>c.name)};
+    return {state,change,tick,variant,epoch,different,
+      pairs:pairs.slice(0,50),total:pairs.length,columns:columns.map(c=>c.name)};
   }
   return {
     initial:frame(null),
     length:events.length,
-    next(){return frame(advance(db,state,events[tick++ % events.length]));},
+    next(){return frame(advance(sub?db:null,state,events[tick++ % events.length]));},
     close(){sub?.close();db.close();},
   };
 }
 
-export async function check(open,task,sql,report=()=>{}) {
+export async function check(open,task,program,report=()=>{}) {
   let checked=0,failed=0,first=null,lastUpdate=-Infinity;
   for (let variant=0;variant<2;variant++) {
-    const stream=install(await open(),task,sql,variant);
+    const stream=install(await open(),task,program,variant);
     let frame=stream.initial;
     for(let i=0;i<=stream.length;i++) {
       if(i) frame=stream.next();
@@ -345,7 +376,7 @@ export async function check(open,task,sql,report=()=>{}) {
   }
   // Return a real subscription at the first counterexample. Step and Play
   // must continue from that state even after checking hundreds more writes.
-  const stream=install(await open(),task,sql,first.variant);
+  const stream=install(await open(),task,program,first.variant);
   let frame=stream.initial;
   for(let i=0;i<first.index;i++) frame=stream.next();
   return {stream,frame,checked,failed,solved:false};

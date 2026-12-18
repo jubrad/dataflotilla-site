@@ -21,7 +21,7 @@ The **Join fees** example reads both streams. Complete programs with numbered in
 
 ### [Rust](https://jubrad.github.io/dataflotilla-site/lab.html#rust) and [Python](https://jubrad.github.io/dataflotilla-site/lab.html#python)
 
-The [expression adapter](src/languages.js) parses DD Toolkit builder expressions with Lezer. It sends a symbolic pipeline to the same Wasm binder, optimizer and DDIR compiler used by the embedded engine. The lab accepts one expression over one supplied builder. General Rust and Python programs, imports, functions and arbitrary calls require a local toolchain.
+The [expression adapter](src/languages.js) parses DD Toolkit builder expressions with Lezer. It sends a symbolic pipeline or [relational expression](src/relations.js) to the embedded engine's Wasm binder, optimizer and DDIR compiler. The lab accepts one expression over the supplied source builders. General Rust and Python programs, imports, functions and arbitrary calls require a local toolchain.
 
 ```rust
 orders.filter(col("units").gt(1))
@@ -32,7 +32,7 @@ orders.filter(col("units").gt(1))
 orders.filter(col("units") > 1).select("id", total=col("units") * col("price"))
 ```
 
-Use integer literals in JavaScript's safe range, arithmetic, comparisons, `.filter()`, `.group_by()`, `.select()` and `.sum()`. For joins, try [SQL](https://jubrad.github.io/dataflotilla-site/lab.html#sql) or DDIR. The lab accepts unordered queries. Use the SQL workspace for DDL and ordered queries.
+Use integer literals in JavaScript's safe range, arithmetic, comparisons, `.filter()`, `.group_by()`, `.select()` and `.sum()`. To combine both streams, try `orders.join(fees, "id", "id")`. The lab accepts unordered queries. Use the SQL workspace for DDL and ordered queries.
 
 ### Execution
 
@@ -40,7 +40,13 @@ A [dedicated worker](src/lab-worker.js) installs a fresh graph for each run. Eve
 
 ## Solve a streaming challenge
 
-Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Each challenge opens with an empty editor. Inspect the changing inputs and expected output, open **Schema** for the actual source definitions, then write a query starting with `SELECT` or `WITH`. Use **Run & check** to install your answer as a materialized view. Green ✓ marks matching rows and red × marks differences. The live comparison shows sampled results, progress and a running count of mismatched snapshots. Once all checks finish, the stream returns to the first mismatch for inspection. Use **Step** to advance one write or **Play** to keep watching.
+Start at Heavy cargo in [SQL](https://jubrad.github.io/dataflotilla-site/?lang=sql#heavy), [DDIR](https://jubrad.github.io/dataflotilla-site/?lang=ddir#heavy), [Rust](https://jubrad.github.io/dataflotilla-site/?lang=rust#heavy) or [Python](https://jubrad.github.io/dataflotilla-site/?lang=python#heavy). All nine challenges use the same inputs and expected results in each language. Each editor opens blank. Open **Schema** or **Schema & syntax** to see the sources, output column order and language-specific help.
+
+- SQL accepts a `SELECT` or `WITH` query. The demo wraps it in a materialized view.
+- DDIR accepts a collection expression or a graph that exports `"answer"`. Use `cargo`, `rates` or `routes` directly where available. The adapter binds sources automatically. Text is a UTF-8 byte list. Return the requested fields in order across the key and value. For example, `(id, bill)` and `((id, bill), ())` both represent a two-field result.
+- Rust and Python accept DD Toolkit builder expressions. The browser extends the basic builder with joins, set operations, chained projections and filters, `.rolling_sum()`, `.dense_rank()` and `.iterate()`. These extensions are specific to the browser. Each query compiles to DDIR locally. Imports and arbitrary scripts require a local toolchain.
+
+Use **Run & check** to run your answer. Green ✓ marks matching rows and red × marks differences. The live comparison shows sampled results, progress and a running count of mismatched snapshots. Once all checks finish, the stream returns to the first mismatch for inspection. Use **Step** to advance one write or **Play** to keep watching.
 
 | Difficulty | Challenge | Skill |
 | --- | --- | --- |
@@ -56,9 +62,9 @@ Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Each 
 
 For the last two challenges, switch between **Graph** and **Rows** to inspect the same live `routes(id, src, dst)` table. Each arrow represents a directed service. Try stepping through the first few changes. A cycle appears, a shortcut opens, and two services run in parallel. Which connections disappear when the last parallel service closes?
 
-The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. The actual rows come from applying signed subscription updates emitted by the Wasm engine. Each sequence has an initial snapshot and 255 writes, for **512 snapshots** in all. Both streams must match at every step. The fixtures include exact thresholds, empty tables, rate changes for join tasks and zero or negative corrections for Port totals. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
+The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. For SQL, it consumes signed updates from the materialized view subscription. For the other languages, it installs a graph once per sequence and feeds it the same signed changes. It compares the resulting snapshot after each write. Each sequence has an initial snapshot and 255 writes, for **512 snapshots** in all. Both streams must match at every step. The fixtures include exact thresholds, empty tables, rate changes for join tasks and zero or negative corrections for Port totals. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
 
-The page keeps each draft, latest passing solution and last challenge in this browser's local storage. Use **Draft** or **My solution** to load saved SQL explicitly. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored SQL runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
+The browser remembers the last challenge and language. It saves drafts, passing solutions and progress separately per language in local storage. Use **Draft** or **My solution** to load saved code. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored code runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
 
 ## Start with an empty database
 
@@ -132,7 +138,7 @@ npm test
 DEMO_URL=https://jubrad.github.io/dataflotilla-site/ npm test
 ```
 
-The checks exercise all four Flow lab languages against the real Wasm artifact. They also cover all nine challenges, saved progress, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
+The checks exercise all nine challenges in all four languages against the vendored Wasm engine. They run handwritten Rust and Python expressions, generated and handwritten DDIR, and SQL. Chrome also checks offline language switching, independent progress, mismatch replay, the Flow lab, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
 
 ## Refresh the engine
 

@@ -1,8 +1,9 @@
 <h3>Solving a challenge</h3>
 <p class="key"><span class="easy">Easy</span><span class="medium">Medium</span><span class="hard">Hard</span><span class="expert">Expert</span></p>
 <ol>
-<li><strong>Read the task.</strong> Watch the source tables change. Pause the stream to inspect a row, or step forward one change at a time.</li>
-<li><strong>Write a SELECT or WITH query.</strong> Use Schema to inspect the source tables, then write a query that returns the requested columns in order. Row order and column names can differ. For recursive queries, use UNION to deduplicate paths on each round. Values, types and duplicate counts matter.</li>
-<li><strong>Run &amp; check.</strong> Dataflotilla installs your materialized view in WebAssembly. Watch the comparison as it checks 512 snapshots across two streams. It checks every write and samples the display for speed. Afterward, it returns to the first difference so you can inspect it and step forward.</li>
-<li><strong>Keep exploring.</strong> Green ✓ means a match. Red × marks a missing, extra or incorrect row. A matching snapshot alone doesn’t solve the challenge. The editor opens blank. Load a saved draft or your last passing query with <strong>Draft</strong> or <strong>My solution</strong>.</li>
+<li><strong>Choose a challenge and a language.</strong> Watch the source tables change. Pause to inspect a row, or step forward one change at a time. Open <strong>Schema</strong> or <strong>Schema &amp; syntax</strong> for the inputs and expected column order.</li>
+<li><strong>Write your answer.</strong> In SQL, start with <code>SELECT</code> or <code>WITH</code>. In DDIR, use source names directly in a collection expression or export <code>"answer"</code> from a graph. The demo binds inputs for you. Rust and Python accept one DD Toolkit builder expression. The browser supports a subset of each language, including joins, windows and recursive queries.</li>
+<li><strong>Run &amp; check.</strong> WebAssembly installs your dataflow once per stream and applies each change. The checker compares all 512 snapshots across two streams and samples the display for speed. Values, types and duplicate counts matter. Aliases and row order can differ.</li>
+<li><strong>Inspect the first difference.</strong> Green ✓ marks a match. Red × marks a missing, extra or incorrect row. Step forward from that point to see how the next change affects your answer.</li>
+<li><strong>Try another language.</strong> Each language keeps its own progress, drafts and passing solutions in this browser. The editor opens blank. Select <strong>Draft</strong> or <strong>My solution</strong> to restore your code.</li>
 </ol>

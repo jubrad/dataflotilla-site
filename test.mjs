@@ -1,3 +1,4 @@
+import {checkLanguageSwitch} from './languages.test.mjs';
 import {checkLab} from './lab.test.mjs';
 import {checkChallenges} from './challenge.test.mjs';
 import {checkWorkspace} from './database.test.mjs';
@@ -161,6 +162,8 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await checkWorkspace(page,base,requests,shot);
     await checkLab(page,shot);
+    await page.setViewportSize({width:1280,height:720});
+    await checkLanguageSwitch(page,base,shot);
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
     console.log('Passed Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);

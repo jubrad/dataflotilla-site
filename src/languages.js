@@ -1,4 +1,5 @@
 // Parse only DD Toolkit builder expressions. No eval, imports or arbitrary calls.
+import {compileBuilder} from './relations.js';
 import {parser as rust} from '@lezer/rust';
 import {parser as python} from '@lezer/python';
 
@@ -59,11 +60,11 @@ FROM orders o JOIN fees f ON o.id = f.id`],
 
 // Only add the shorthand bindings for bare collection names. Full programs
 // with input declarations pass through verbatim, including compiler output.
-export function bindDdir(text) {
+export function bindDdir(text,inputs=schemas) {
   const words=new Set(text.replace(/--[^\n]*|"(?:\\.|[^"\\])*"/g,' ').match(/[A-Za-z_]\w*/g));
   if(words.has('input')) return text;
-  const bindings=Object.entries(schemas).filter(([name])=>words.has(name)).map(([name,cols],i)=>
-    'let '+name+' = input '+i+' : (('+cols.map(()=>'int').join(', ')+'), ());\n');
+  const bindings=Object.entries(inputs).filter(([name])=>words.has(name)).map(([name,cols],i)=>
+    'let '+name+' = input '+i+' : (('+cols.map(c=>c.ty==='Text'?'List(int)':'int').join(', ')+'), ());\n');
   return bindings.join('')+text;
 }
 
@@ -74,7 +75,7 @@ function children(n) {
   return nodes;
 }
 
-export function builder(language,source) {
+export function builder(language,source,inputs=schemas) {
   const rs=language==='rust';
   const text=rs?'fn build() {\n'+source+'\n}':source;
   const tree=(rs?rust:python).parse(text);
@@ -114,49 +115,72 @@ export function builder(language,source) {
       const [fn,args]=children(n);
       if(raw(fn)==='col') return {column:name(one(args))};
       const [base,method,params]=call(n);
-      if(method==='sum'&&!params.length) return {aggregate:{function:'sum',operand:expr(base)}};
-      if(rs && ['gt','lt','equals'].includes(method) && params.length===1)
-        return {binary:[{gt:'>',lt:'<',equals:'='}[method],expr(base),expr(params[0])]};
+      if(['sum','count','min','max'].includes(method)&&!params.length) return {aggregate:{function:method,operand:expr(base)}};
+      if(rs && ['gt','lt','ge','le','equals','ne'].includes(method) && params.length===1)
+        return {binary:[{gt:'>',lt:'<',ge:'>=',le:'<=',equals:'=',ne:'<>'}[method],expr(base),expr(params[0])]};
     }
     fail(n,'Use col("name"), integer arithmetic, comparisons or .sum().');
   }
-  function query(n) {
-    if(n.name==='ParenthesizedExpression') return query(one(n));
-    if(Object.hasOwn(schemas,raw(n))) return {input:raw(n),groupBy:[],select:[]};
-    if(n.name!=='CallExpression') fail(n,'Start with orders or fees.');
+  function query(n,scope=inputs) {
+    if(n.name==='ParenthesizedExpression') return query(one(n),scope);
+    if(Object.hasOwn(scope,raw(n))) return {input:raw(n),steps:[]};
+    if(n.name!=='CallExpression') fail(n,'Start with '+Object.keys(scope).join(' or ')+'.');
     const [base,method,args]=call(n);
-    const q=query(base);
-    if(method==='filter'&&args.length===1) {
-      const test=expr(args[0]);
-      q.filter=q.filter?{binary:['AND',q.filter,test]}:test;
-    } else if(method==='group_by'&&args.length && (!rs||args.length===1)) {
-      for(const a of args) q.groupBy.push(!rs&&a.name==='String'?{column:name(a)}:expr(a));
+    const q=query(base,scope);
+    const step=[method];
+    if(method==='filter'&&args.length===1) step.push(expr(args[0]));
+    else if(method==='group_by'&&args.length&&(!rs||args.length===1)) {
+      for(const a of args) step.push(!rs&&a.name==='String'?{column:name(a)}:expr(a));
+    } else if(['join','left_join'].includes(method)&&args.length===3) {
+      step.push(query(args[0],scope),name(args[1]),name(args[2]));
+    } else if(method==='difference'&&args.length===1) {
+      step.push(query(args[0],scope));
+    } else if(method==='distinct'&&!args.length) {
+      // A set of complete rows.
+    } else if(method==='rolling_sum'&&args.length===5) {
+      const [value,partition,order,width,label]=args;
+      if(!/^\d+$/.test(raw(width))||Number(raw(width))<1||Number(raw(width))>100000) fail(width,'Use a positive window size up to 100000.');
+      step.push(name(partition),name(order),name(label),false,name(value),Number(raw(width)));
+    } else if(method==='dense_rank'&&args.length===4) {
+      const [partition,order,direction,label]=args;
+      if(!['asc','desc'].includes(name(direction))) fail(direction,'Use "asc" or "desc".');
+      step.push(name(partition),name(order),name(label),name(direction)==='desc');
+    } else if(method==='iterate'&&args.length===1) {
+      const fn=args[0];
+      if(fn.name!==(rs?'ClosureExpression':'LambdaExpression')) fail(fn,'Pass a single-argument function to .iterate().');
+      const param=fn.getChild('ParamList');
+      const variable=raw(param).replace(/^\||\|$/g,'').trim();
+      if(!/^[a-zA-Z_]\w*$/.test(variable)||Object.hasOwn(scope,variable)) fail(fn,'Choose one new name for the recursive input.');
+      step.push(variable,query(fn.lastChild,{...scope,[variable]:true}));
     } else if(method==='select'&&rs&&args.length===1&&args[0].name==='ArrayExpression') {
       for(const tuple of children(args[0])) {
         if(tuple.name!=='TupleExpression'||children(tuple).length!==2) fail(tuple,'Use ("name", expression) pairs.');
         const [key,value]=children(tuple);
-        q.select.push([name(key),expr(value)]);
+        step.push([name(key),expr(value)]);
       }
     } else if(method==='select'&&!rs) {
       for(let i=0;i<args.length;i++) {
         const a=args[i];
-        if(a.name==='String') q.select.push([name(a),{column:name(a)}]);
+        if(a.name==='String') step.push([name(a),{column:name(a)}]);
         else if(a.name==='VariableName'&&args[i+1]?.name==='AssignOp'&&args[i+2]) {
-          q.select.push([raw(a),expr(args[i+2])]);
+          step.push([raw(a),expr(args[i+2])]);
           i+=2;
         } else fail(a,'Use a column name or alias=expression.');
       }
-    } else fail(n,'Expected .filter(...), .group_by(...) or .select(...).');
+    } else fail(n,'Unsupported .'+method+'() call. See Schema for available methods.');
+    if(method==='select'&&step.length===1) fail(n,'Select at least one field.');
+    q.steps.push(step);
     return q;
   }
   const top=one(tree.topNode);
   const statement=rs?one(top.getChild('Block')):top;
   if(statement.name!=='ExpressionStatement') fail(statement,'Write a DD Toolkit query expression.');
-  return query(one(statement));
+  return compileBuilder(query(one(statement)),inputs);
 }
 
-export function request(language,text) {
+export function request(language,text,inputs=schemas) {
+  if(text.length>131072) throw Error('Use a shorter program (up to 131072 characters).');
   if(!text.trim()) throw Error('Enter a query or choose an example.');
-  const code=language==='ddir'?{ddir:bindDdir(text)}:language==='sql'?{sql:text}:{pipeline:builder(language,text)};
-  return {schemas,code};
+  const code=language==='ddir'?{ddir:bindDdir(text,inputs)}:language==='sql'?{sql:text}:builder(language,text,inputs);
+  return {schemas:inputs,code};
 }

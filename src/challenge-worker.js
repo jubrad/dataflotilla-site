@@ -16,7 +16,7 @@ self.onmessage=async ({data})=>{
       self.postMessage({frame:active.initial});
       return;
     }
-    const {stream,...evaluation}=await check(open,task,data.sql,update=>self.postMessage({progress:true,...update}));
+    const {stream,...evaluation}=await check(open,task,data.program,update=>self.postMessage({progress:true,...update}));
     active?.close();
     active=stream;
     self.postMessage(evaluation);
