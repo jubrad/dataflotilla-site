@@ -38,8 +38,12 @@ function tuple(i,n) {
 
 self.onmessage = async ({data}) => {
   try {
-    if (data.query !== undefined) self.postMessage(await install(data.query,data.quantities));
-    else {
+    if (data.kind === 'install') {
+      self.postMessage(await install(data.sql,data.quantities));
+    } else if (data.kind === 'query') {
+      const {columns,rows} = db.query(data.sql);
+      self.postMessage({columns:columns.map(c=>c.name),rows:rows.slice(0,100),total:rows.length});
+    } else if (data.kind === 'update') {
       db.execute(update(data.index,data.quantity));
       const batch = subscription.next();
       if (!batch) throw Error('Missing update. Reset and retry.');

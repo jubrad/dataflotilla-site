@@ -34,7 +34,7 @@ const inputs = menu.map(({drink,price},index) => {
   return {less,more,label:el.querySelector('output')};
 });
 
-let worker, pending, timeout, timer, runningSql;
+let worker, pending, queued, timeout, timer, runningSql, epoch;
 let quantities = menu.map(item=>item.initial);
 const rows = new Map();
 function controls() {
@@ -43,10 +43,46 @@ function controls() {
     less.disabled=!!pending || !runningSql || quantities[i]===0;
     more.disabled=!!pending || !runningSql || quantities[i]===999;
   });
-  $('#install').disabled=!!pending || !worker || !$('#sql').value.trim() || runningSql===$('#sql').value;
+  // A simulated update must never interrupt typing or close the preset menu.
+  const foreground = queued ?? (pending?.kind === 'update' ? null : pending);
+  $('#install').disabled=!!foreground || !worker || !$('#sql').value.trim() || runningSql===$('#sql').value;
   $('#auto').disabled=!runningSql;
-  $('#sql').readOnly=!!pending?.query;
-  $('#preset').disabled=!!pending;
+  $('#sql').readOnly=foreground?.kind==='install';
+  $('#preset').disabled=!!foreground || !worker;
+  $('#run').disabled=!!foreground || !runningSql || !$('#query').value.trim();
+  $('#query').readOnly=foreground?.kind==='query';
+}
+
+function header(target,columns) {
+  target.replaceChildren();
+  const head = target.insertRow();
+  for (const label of [...columns,'Weight']) {
+    const cell=document.createElement('th');
+    cell.textContent=label;
+    head.append(cell);
+  }
+}
+
+function showQuery(result,error) {
+  $('#query-error').hidden=!error;
+  $('#query-error').textContent=error ?? '';
+  $('#query-columns').replaceChildren();
+  const body=$('#query-rows');
+  body.replaceChildren();
+  $('#snapshot').textContent=result ? 'Epoch '+epoch : 'Snapshot';
+  const status=$('#query-status');
+  if (!result) {
+    status.textContent=error ? '' : 'Run a query to see a snapshot of the current data.';
+    return;
+  }
+  header($('#query-columns'),result.columns);
+  for (const {values,diff} of result.rows) {
+    const row=body.insertRow();
+    for (const value of [...values,diff]) row.insertCell().textContent=display(value);
+  }
+  const n=result.total;
+  const label=n>result.rows.length ? 'Showing '+result.rows.length+' of '+n : n;
+  status.textContent=label+(n===1?' row':' rows')+' · Run again to refresh this snapshot.';
 }
 
 function display(value) {return value===null ? 'NULL' : String(value);}
@@ -54,13 +90,7 @@ function render({batch,columns}) {
   if (batch.snapshot) {
     rows.clear();
     $('#rows').replaceChildren();
-    $('#columns').replaceChildren();
-    const head = $('#columns').insertRow();
-    for (const label of [...columns,'Weight']) {
-      const cell=document.createElement('th');
-      cell.textContent=label;
-      head.append(cell);
-    }
+    header($('#columns'),columns);
     $('#events').replaceChildren();
   }
   for (const {values,diff} of batch.rows) {
@@ -77,7 +107,8 @@ function render({batch,columns}) {
   }
   $('#empty').hidden=!!rows.size;
   $('#empty').textContent='The view currently has no rows.';
-  $('#epoch').textContent='Epoch '+batch.epoch;
+  epoch=batch.epoch;
+  $('#epoch').textContent='Epoch '+epoch;
   const events=$('#events');
   const deltas=batch.rows.length ? batch.rows.toSorted((a,b)=>b.diff-a.diff) : [{values:['No change'],diff:0}];
   for (const {values,diff} of deltas) {
@@ -101,30 +132,47 @@ function stop(message) {
   pause();
   clearTimeout(timeout);
   worker?.terminate();
-  worker=pending=runningSql=null;
+  worker=pending=queued=runningSql=null;
   $('#state').textContent='Stopped';
   $('#state').className='';
   showError(message+' Select Reset to start over.');
   controls();
 }
 function send(payload) {
-  if (pending || !worker) return;
+  if (!worker) return;
+  if (pending) {
+    // Serialize one user action behind the in-flight order. The controls
+    // prevent a second submission until the first one finishes.
+    if (pending.kind==='update' && !queued) {
+      queued=payload;
+      controls();
+    }
+    return;
+  }
   pending=payload;
-  showError('');
+  if (payload.kind==='update' && !timer) showError('');
+  if (payload.kind==='install') {
+    // Capture quantities only after any preceding write has committed.
+    payload.quantities=quantities;
+    showError('');
+  }
   controls();
   timeout=setTimeout(()=>stop('The SQL worker timed out.'),30000);
   worker.postMessage(payload);
 }
 function receive({data}) {
   clearTimeout(timeout);
-  if (data.error) {
-    pause();
+  if (pending.kind==='query') {
+    showQuery(data.error ? null : data,data.error);
+  } else if (data.error) {
     showError(data.error);
-    if (!runningSql) $('#state').textContent='Unable to start';
-    else if (pending.query) $('#hint').textContent='Your previous view is still running.';
+    if (pending.kind==='update') pause();
+    else if (!runningSql) $('#state').textContent='Unable to start';
+    else $('#hint').textContent='Your previous view is still running.';
   } else {
-    if (pending.query) {
-      runningSql=pending.query;
+    if (pending.kind==='install') {
+      runningSql=pending.sql;
+      showQuery();
       $('#write').textContent='Use + or − to update an order.';
       $('#hint').textContent='Edit the query to try your own view.';
     } else {
@@ -136,11 +184,15 @@ function receive({data}) {
     $('#state').textContent='Running in this tab';
   }
   pending=null;
-  controls();
+  if (queued) {
+    const action=queued;
+    queued=null;
+    send(action);
+  } else controls();
 }
 function change(index,diff) {
   const quantity=quantities[index]+diff;
-  if (quantity>=0 && quantity<=999) send({index,quantity});
+  if (quantity>=0 && quantity<=999) send({kind:'update',index,quantity});
 }
 function pause() {
   clearInterval(timer);
@@ -148,16 +200,18 @@ function pause() {
   $('#auto').textContent='▶  Simulate orders';
 }
 function install() {
-  pause();
-  send({query:$('#sql').value,quantities});
+  send({kind:'install',sql:$('#sql').value});
 }
 function reset() {
+  pause();
   worker?.terminate();
   clearTimeout(timeout);
   worker=new Worker('./worker.js?v='+__WORKER__);
   worker.onmessage=receive;
   worker.onerror=()=>stop('The SQL worker stopped.');
-  runningSql=pending=null;
+  runningSql=pending=queued=null;
+  $('#query').value=$('#query').defaultValue;
+  showQuery();
   for (const id of ['#rows','#events','#columns']) $(id).replaceChildren();
   $('#epoch').textContent='View';
   $('#empty').hidden=false;
@@ -181,6 +235,16 @@ $('#preset').onchange=()=>{
   install();
 };
 $('#install').onclick=install;
+$('#query').oninput=controls;
+$('#run').onclick=()=>send({kind:'query',sql:$('#query').value});
+for (const [editor,button] of [['#sql','#install'],['#query','#run']]) {
+  $(editor).onkeydown=event=>{
+    if ((event.ctrlKey || event.metaKey) && event.key==='Enter') {
+      event.preventDefault();
+      $(button).click();
+    }
+  };
+}
 $('#reset').onclick=reset;
 $('#auto').onclick=()=>{
   if (timer) return pause();
@@ -190,7 +254,7 @@ $('#auto').onclick=()=>{
     const i=Math.floor(Math.random()*menu.length);
     change(i,quantities[i]===999 || (quantities[i] && Math.random()<0.35)?-1:1);
   };
-  tick();
   timer=setInterval(tick,1300);
+  tick();
 };
 reset();

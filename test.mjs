@@ -24,6 +24,17 @@ try {
     const rows=await page.locator('#rows tr').evaluateAll(rs=>rs.map(r=>[...r.cells].map(c=>c.textContent)));
     assert.deepEqual(rows.sort(),expected.sort());
   };
+  const query = async (sql, shortcut=false)=>{
+    await page.fill('#query',sql);
+    if (shortcut) await page.press('#query','Control+Enter');
+    else await page.click('#run');
+    await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+    return page.locator('#query-rows tr').evaluateAll(rs=>rs.map(r=>[...r.cells].map(c=>c.textContent)));
+  };
+  const nextEpoch = async ()=>{
+    const before=await page.textContent('#epoch');
+    await page.waitForFunction(old=>document.querySelector('#epoch').textContent!==old,before,{timeout:6000});
+  };
   const latte = page.getByRole('button',{name:'Add Latte'});
   const preset = index=>page.selectOption('#preset',{index});
   const apply = async sql=>{
@@ -38,6 +49,15 @@ try {
     await shot('cafe');
     await context.setOffline(true);
     const count = requests.length;
+    assert.deepEqual(await query('SELECT * FROM sales ORDER BY drink'),initial);
+    assert.equal(await page.textContent('#snapshot'),'Epoch 1');
+    assert.deepEqual(await query('SELECT SUM(units) AS n FROM orders',true),[['13','1']]);
+    assert.deepEqual(await query('DELETE FROM orders'),[]);
+    assert.ok(await page.isVisible('#query-error'));
+    assert.deepEqual(await query('SELECT * FROM orders WHERE units < 0'),[]);
+    assert.match(await page.textContent('#query-status'),/^0 rows/);
+    assert.ok(await page.isHidden('#query-error'));
+    await check(1,initial);
     await latte.click();
     await check(2,[['Espresso','4','12','1'],['Latte','7','35','1'],['Matcha','3','18','1']]);
     assert.deepEqual((await page.locator('#events tr').allTextContents()).slice(0,2),
@@ -58,14 +78,56 @@ try {
     await check(1,[['Latte','9','1']]);
     await page.getByRole('button',{name:'Add Espresso'}).click();
     await check(2,[['Espresso','5','1'],['Latte','9','1']]);
+    // Both clicks run in one browser task, so the order is guaranteed to
+    // be in flight at submission, even when the worker answers immediately.
+    await page.fill('#sql','SELECT SUM(units) AS total FROM orders');
+    assert.ok(await page.evaluate(()=>{
+      document.querySelector('#auto').click();
+      const enabled = !document.querySelector('#preset').disabled && !document.querySelector('#install').disabled;
+      document.querySelector('#install').click();
+      return enabled;
+    }));
+    await page.waitForFunction(()=>document.querySelector('#columns th').textContent==='total');
+    const readTotal = ()=>page.evaluate(()=>({
+      value:Number(document.querySelector('#rows td').textContent),
+      sum:[...document.querySelectorAll('#menu output')].reduce((n,c)=>n+Number(c.textContent),0)
+    }));
+    const {value,sum}=await readTotal();
+    assert.equal(value,sum);
+    assert.match(await page.textContent('#auto'),/Pause orders/);
+    await page.fill('#sql','SELECT drink FROM orders');
+    await nextEpoch();
+    assert.equal(await page.inputValue('#sql'),'SELECT drink FROM orders');
+    await preset(1);
+    await page.waitForFunction(()=>document.querySelector('#columns th').textContent==='cups');
+    await nextEpoch();
+    const saved = await query('SELECT cups FROM sales');
+    assert.equal(saved.length,1);
+    const snapshot=await page.textContent('#snapshot');
+    await nextEpoch();
+    assert.equal(await page.textContent('#snapshot'),snapshot);
+    assert.equal(await page.textContent('#query-rows td'),saved[0][0]);
+    await apply('SELECT invalid FROM orders');
+    await nextEpoch();
+    assert.ok(await page.isVisible('#error'));
+    assert.match(await page.textContent('#auto'),/Pause orders/);
     await page.click('#auto');
-    await page.waitForFunction(()=>document.querySelector('#epoch').textContent==='Epoch 3');
-    await page.click('#auto');
+    await page.fill('#query','SELECT SUM(units) AS n FROM orders');
+    await page.evaluate(()=>{
+      document.querySelector('#auto').click();
+      document.querySelector('#run').click();
+      document.querySelector('#auto').click();
+    });
+    await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+    assert.equal(await page.textContent('#snapshot'),await page.textContent('#epoch'));
+    assert.equal(await page.textContent('#query-rows td'),await page.textContent('#rows td'));
     assert.equal(requests.length,count,'unexpected network activity after startup');
     await context.setOffline(false);
     await page.setViewportSize({width:390,height:844});
     await page.click('#reset');
     await check(1,initial);
+    assert.equal(await page.textContent('#snapshot'),'Snapshot');
+    assert.deepEqual(await query('SELECT * FROM sales ORDER BY drink'),initial);
     await shot('cafe-mobile');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.ok(requests.every(url=>url.startsWith(base.href)));

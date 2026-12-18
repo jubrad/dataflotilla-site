@@ -10,7 +10,19 @@ FROM orders
 WHERE units * price >= 15
 ```
 
-**Simulate orders** keeps the stream moving. **Reset** restores the original data and view.
+**Simulate orders** keeps the stream moving. Switch presets or edit the view definition and press **Apply SQL** while orders arrive. The new view picks up the latest committed quantities and its subscription starts at epoch 1. If compilation fails, the previous view and simulation keep running. **Reset** restores the original data and view.
+
+## Run a separate query
+
+Use **SQL query** to inspect the input table `orders` or the live view `sales`. For example, try this while the simulation runs.
+
+```sql
+SELECT drink, units, units * price AS revenue
+FROM orders
+ORDER BY revenue DESC
+```
+
+Press **Run query** or **Ctrl/⌘ + Enter**. The read-only editor accepts a single `SELECT` or `VALUES` statement. Results show up to 100 weighted rows at the displayed epoch. They stay fixed while orders change. Run the query again to refresh, or replace the view to clear the snapshot. The same shortcut in the view editor applies your definition.
 
 ## How it works
 
@@ -39,7 +51,7 @@ npm test
 DEMO_URL=https://jubrad.github.io/dataflotilla-site/ npm test
 ```
 
-The checks exercise the real Wasm artifact, including offline updates, SQL errors, signed changes, aggregate queries and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
+The checks exercise the real Wasm artifact, including offline updates, concurrent order and view changes, read-only queries, SQL errors, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
 
 ## Refresh the engine
 

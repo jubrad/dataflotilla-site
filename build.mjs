@@ -16,6 +16,6 @@ const worker = await bundle('worker',{__WASM__:JSON.stringify(hash(wasm))});
 await bundle('app',{__WORKER__:worker});
 for(const file of ['style.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
 copyFileSync('vendor/notices.txt','dist/notices.txt');
-writeFileSync('dist/index.html', readFileSync('src/index.html','utf8').replace(/\.\/(app.js|style.css)"/g,
+writeFileSync('dist/index.html', readFileSync('src/index.html','utf8').replace(/\.\/(app.js|style.css|mark.svg)"/g,
     (_,name) => './'+name+'?v='+hash(readFileSync('dist/'+name))+'"'));
 writeFileSync('dist/.nojekyll','');

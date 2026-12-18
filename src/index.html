@@ -12,7 +12,7 @@
 </head>
 <body>
 <header><div class="wrap">
-<div class="brand"><img src="./mark.svg" alt="" width="38">Dataflotilla</div>
+<div class="brand"><img src="./mark.svg" alt="" width="44">Dataflotilla</div>
 <div class="head-actions"><span id="state" role="status">Loading SQL engine…</span><button id="reset">↺ &nbsp; Reset</button></div>
 </div></header>
 <main class="wrap">
@@ -20,7 +20,7 @@
 <div><p class="eyebrow">Interactive demo &nbsp; / &nbsp; SQL on WebAssembly</p>
 <h1>Live café sales</h1>
 <p>Change an order to see a materialized view update. The SQL engine runs entirely in this tab.</p></div>
-<button id="auto" disabled>▶ &nbsp; Simulate orders</button>
+<div class="actions"><a href="#query">SQL query ↓</a><button id="auto" disabled>▶ &nbsp; Simulate orders</button></div>
 </section>
 <p id="error" role="alert" hidden></p>
 <div class="grid">
@@ -44,11 +44,25 @@
 <div class="scroll"><table aria-label="Subscription changes"><thead><tr><th>Epoch</th><th>Diff</th><th>Row values</th></tr></thead><tbody id="events"></tbody></table></div>
 <p class="note"><strong>−1</strong> retracts the old row. <strong>+1</strong> inserts the new one.</p>
 </section>
+<section class="card editor">
+<div class="heading"><h2>SQL query</h2><span class="tag">Read only</span></div>
+<div class="code">
+<textarea id="query" aria-label="SQL query" spellcheck="false" rows="4" autocapitalize="off">SELECT *
+FROM sales;</textarea>
+</div>
+<div class="apply"><span>Query <code>orders</code> or <code>sales</code> · ⌘ / Ctrl + Enter</span><button id="run" disabled>Run query</button></div>
+</section>
+<section class="card">
+<div class="heading"><h2>Query results</h2><span class="pill" id="snapshot">Snapshot</span></div>
+<p id="query-error" role="alert" hidden></p>
+<div class="scroll"><table aria-label="Query results"><thead id="query-columns"></thead><tbody id="query-rows"></tbody></table></div>
+<p class="note" id="query-status" role="status">Run a query to see a snapshot of the current data.</p>
+</section>
 </div>
 <details><summary>How does it work?</summary>
 <p>Dataflotilla compiles your SQL into Differential Dataflow IR and installs it on a single Timely worker. Each button changes the quantity of a drink with a SQL UPDATE. Each successful write produces a new logical epoch. The view processes the changes and emits signed rows, including a retraction when a previous result disappears.</p>
 <p>The input table is <code>orders(drink TEXT PRIMARY KEY, units BIGINT, price BIGINT)</code>. Prices are whole dollars. Try a grouped aggregate or filter. A materialized view must be unordered and have unique output column names.</p>
-<p>Applying SQL creates a new in-memory connection with the current orders. The subscription starts with a fresh snapshot. Reset restores the original orders and SQL. Refreshing discards all data.</p>
+<p>Applying a view definition creates a new in-memory connection with the current orders. The subscription starts with a fresh snapshot. The SQL query box runs a single SELECT or VALUES statement against the current connection. Its result stays fixed while the simulation continues. Run it again for a new snapshot. Reset restores the original orders and SQL. Refreshing discards all data.</p>
 </details>
 </main>
 <footer class="wrap"><span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
