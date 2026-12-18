@@ -1,3 +1,4 @@
+import './navigation.js';
 import {lessons} from './guide.js';
 
 const $ = id=>document.getElementById(id);

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Write DDIR, Rust or Python query expressions and SQL against two changing inputs in your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<title>Dataflotilla · Flow lab</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./lab.css">
+<script defer src="./lab.js"></script>
+</head>
+<body>
+<!-- header -->
+<main class="wrap">
+<section class="intro">
+<div><p class="eyebrow">Differential Dataflow &nbsp; / &nbsp; WebAssembly</p>
+<h1>Flow lab</h1>
+<p>Write a dataflow, then change an input to see which rows move.</p></div>
+<div class="controls"><button id="restart">↺ Reset data</button><button id="step">Step →</button><button id="auto">▶ Simulate</button></div>
+</section>
+<div class="lab">
+<section class="card editor">
+<div class="heading">
+<div id="langs" role="group" aria-label="Language">
+<button data-lang="ddir">DDIR</button><button data-lang="rust">Rust</button><button data-lang="python">Python</button><button data-lang="sql">SQL</button>
+</div>
+<select aria-label="Load an example" id="example"></select>
+</div>
+<div id="code"></div>
+<div class="apply"><span id="hint"></span><button id="run" title="⌘ / Ctrl + Enter">Run flow</button></div>
+</section>
+<section class="card streams">
+<div class="heading"><h2>Live inputs</h2><span class="pill" id="epoch">Epoch 0</span></div>
+<div class="scroll" id="inputs"></div>
+<div id="event">Input columns are integers. Bindings are automatic.</div>
+</section>
+<section class="card output">
+<div class="heading"><h2>Live result</h2><select id="output" aria-label="Select output"></select><button id="inspect" disabled>View DDIR</button></div>
+<div id="notice" role="status">Starting the engine…</div>
+<div class="scroll" id="rows"></div>
+</section>
+<section class="card changes">
+<div class="heading"><h2>Changes</h2><span id="badge" class="pill">Initial rows</span></div>
+<div class="scroll" id="changes"></div>
+<p class="note">−1 retracts one copy. +1 adds one.</p>
+</section>
+</div>
+</main>
+<footer class="wrap"><span>Runs in this tab. Each language keeps its draft until you leave.</span>
+<a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a>
+<a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<dialog id="plan" aria-labelledby="plan-title">
+<form method="dialog"><button aria-label="Close DDIR">×</button></form>
+<h2 id="plan-title">Installed DDIR</h2>
+<p id="bindings"></p>
+<pre id="ddir"></pre>
+<div class="controls"><button id="copy">Copy DDIR</button><button id="edit">Edit as DDIR →</button></div>
+</dialog>
+</body></html>

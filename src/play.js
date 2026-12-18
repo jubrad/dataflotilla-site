@@ -1,3 +1,4 @@
+import './navigation.js';
 import {diagram} from './network.js';
 import {challenges,sources,totalChecks} from './challenges.js';
 
@@ -99,7 +100,6 @@ editor.onkeydown=e=>{
 $('schema').onclick=()=>$('definitions').showModal();
 $('draft').onclick=()=>setSql(read(key('draft')));
 $('solution').onclick=()=>setSql(read(key('solution')));
-$('help').onclick=()=>$('directions').showModal();
 $('hint').onclick=()=>{
   $('guidance').hidden=!$('guidance').hidden;
   $('hint').textContent=$('guidance').hidden?'Hint':'Hide hint';

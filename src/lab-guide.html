@@ -1,0 +1,8 @@
+<h3>Write a dataflow</h3>
+<p>Start with Line totals. Select <strong>Step</strong> to change a source row. Switch languages to see the same calculation, or edit the code and select <strong>Run flow</strong>. Open <strong>View DDIR</strong> for the full program and input slots.</p>
+<details><summary>DDIR and automatic input bindings</summary>
+<p>Use <code>orders</code> or <code>fees</code> directly. Each key is a tuple of integers in the displayed column order. Its value is the empty tuple <code>()</code>. The lab adds the numbered input declarations for you. In <code>(units, price) mul</code>, the operation follows its arguments.</p>
+<p>To supply a complete program, declare all inputs yourself, starting at slot 0. The lab matches tuple widths to sources. Raw outputs show the key, value and signed weight. Use the output picker for graphs with multiple exports.</p></details>
+<details><summary>Rust and Python syntax</summary>
+<p>Write a DD Toolkit query expression using the supplied <code>orders</code> and <code>fees</code> builders. The browser parses this subset of each language. Imports, functions and arbitrary scripts require a local Rust or Python installation.</p>
+<p>Use <code>col("units")</code>, integer arithmetic, <code>.filter()</code>, <code>.group_by()</code>, <code>.select()</code> and <code>.sum()</code>. Rust comparisons use <code>.gt()</code>, <code>.lt()</code> and <code>.equals()</code>. Python uses comparison operators. Try Group by price in the example menu.</p></details>

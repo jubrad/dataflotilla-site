@@ -16,13 +16,33 @@ const worker = await bundle('worker',{__WASM__:JSON.stringify(hash(wasm))});
 for (const entry of ['app','database']) await bundle(entry,{__WORKER__:worker});
 const challengeWorker=await bundle('challenge-worker',{__WASM__:JSON.stringify(hash(wasm))});
 await bundle('play',{__WORKER__:challengeWorker});
-for(const file of ['style.css','database.css','play.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
-copyFileSync('vendor/notices.txt','dist/notices.txt');
-for (const page of ['index.html','database.html','cafe.html']) {
+const labWorker=await bundle('lab-worker',{__WASM__:JSON.stringify(hash(wasm))});
+await bundle('lab',{__WORKER__:labWorker});
+for(const file of ['lab.css','database.css','play.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
+const read=path=>readFileSync(path,'utf8');
+const notices=Object.entries(JSON.parse(read('package-lock.json')).packages)
+  .filter(([path,dep])=>path&&!dep.dev)
+  .map(([path,dep])=>path.slice(13)+' '+dep.version+'\n'+read(path+'/LICENSE'));
+writeFileSync('dist/notices.txt',[read('vendor/notices.txt'),...notices].join('\n\n'));
+const pages={'index.html':'Challenges','cafe.html':'Café demo','lab.html':'Flow lab','database.html':'SQL workspace'};
+writeFileSync('dist/style.css',read('src/style.css')+'\n'+read('src/navigation.css'));
+function header(page) {
+  const links=Object.entries(pages).map(([file,title])=>
+    '<a href="./'+(file==='index.html'?'':file)+'"'+(file===page?' aria-current="page"':'')+
+    (file==='database.html'?' class="mode"':'')+'>'+title+'</a>').join('');
+  const controls=page==='cafe.html'||page==='database.html'?
+    '<span id="state" role="status">Opening engine…</span><button id="reset" aria-label="Reset">↺ &nbsp; Reset</button>':'';
+  return '<header><div class="wrap"><a class="brand" href="./"><img src="./mark.svg" alt="" width="44">Dataflotilla</a>'+
+    '<nav class="site-nav" aria-label="Explore">'+links+'</nav><div class="head-actions">'+controls+
+    '<button id="help" aria-haspopup="dialog">How it works</button></div></div></header>';
+}
+for (const page of Object.keys(pages)) {
   let html=readFileSync('src/'+page,'utf8');
+  const guide=read('src/help.html').replace('<!-- page-guide -->',read('src/'+page.replace('.html','-guide.html')));
+  html=html.replace('<!-- header -->',header(page)).replace('</body>',guide+'</body>');
   // Chrome refetches external favicons on each in-page challenge navigation.
-  if (page==='index.html') html=html.replace('href="./mark.svg"', 'href="data:image/svg+xml;base64,'+readFileSync('src/mark.svg','base64')+'"');
-  writeFileSync('dist/'+page, html.replace(/\.\/(play.js|app.js|database.js|style.css|database.css|play.css|mark.svg)"/g,
+  html=html.replace('href="./mark.svg"', 'href="data:image/svg+xml;base64,'+readFileSync('src/mark.svg','base64')+'"');
+  writeFileSync('dist/'+page, html.replace(/\.\/(lab.js|lab.css|play.js|app.js|database.js|style.css|database.css|play.css|mark.svg)"/g,
     (_,name) => './'+name+'?v='+hash(readFileSync('dist/'+name))+'"'));
 }
 writeFileSync('dist/.nojekyll','');

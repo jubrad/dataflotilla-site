@@ -1,6 +1,42 @@
-# Dataflotilla · SQL in your browser
+# Dataflotilla · Live dataflows in your browser
 
-[Streaming challenges](https://jubrad.github.io/dataflotilla-site/) · [Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/cafe.html)
+[Streaming challenges](https://jubrad.github.io/dataflotilla-site/) · [Flow lab](https://jubrad.github.io/dataflotilla-site/lab.html) · [Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/cafe.html)
+
+## Write a dataflow
+
+The [Flow lab](https://jubrad.github.io/dataflotilla-site/lab.html) starts with a running DDIR example. Select **Step** once. Order 1 goes from two units to three at a price of 5. Its output retracts 10 and adds 15. Start **Simulate** to keep stepping, or edit the program and press **Ctrl/⌘ + Enter** to install it over the current inputs.
+
+Each tab keeps an editable draft while you stay on this page. **View DDIR** shows the installed source and bindings. **Edit as DDIR** loads that graph into the DDIR tab, replacing the previous DDIR draft. The result picker switches between named exports, including a generated error stream when present.
+
+### [DDIR](https://jubrad.github.io/dataflotilla-site/lab.html#ddir)
+
+Use `orders` and `fees` as collections directly. Their keys are integer tuples in the order printed above each table. Each value is the unit tuple. The lab supplies the numbered input declarations, so the entire program can be as short as
+
+```text
+output "totals" = orders
+  | map(((id, units, price), _) -> (id, (units, price) mul));
+```
+
+The **Join fees** example reads both streams. Complete programs with numbered inputs pass through unchanged. Start at slot 0 and use contiguous numbers. The reactor binds three-field tuples to `orders(id, units, price)` and two-field tuples to `fees(id, fee)`. It also accepts the compiler's nullable integer representation and synthetic unit input. Ambiguous or unknown shapes fail. Raw exports display physical keys, values and weights.
+
+### [Rust](https://jubrad.github.io/dataflotilla-site/lab.html#rust) and [Python](https://jubrad.github.io/dataflotilla-site/lab.html#python)
+
+The [expression adapter](src/languages.js) parses DD Toolkit builder expressions with Lezer. It sends a symbolic pipeline to the same Wasm binder, optimizer and DDIR compiler used by the embedded engine. The lab accepts one expression over one supplied builder. General Rust and Python programs, imports, functions and arbitrary calls require a local toolchain.
+
+```rust
+orders.filter(col("units").gt(1))
+    .select([("id", col("id")), ("total", col("units") * col("price"))])
+```
+
+```python
+orders.filter(col("units") > 1).select("id", total=col("units") * col("price"))
+```
+
+Use integer literals in JavaScript's safe range, arithmetic, comparisons, `.filter()`, `.group_by()`, `.select()` and `.sum()`. For joins, try [SQL](https://jubrad.github.io/dataflotilla-site/lab.html#sql) or DDIR. The lab accepts unordered queries. Use the SQL workspace for DDL and ordered queries.
+
+### Execution
+
+A [dedicated worker](src/lab-worker.js) installs a fresh graph for each run. Every step applies a retraction and insertion together to that same graph. The UI compares consecutive output snapshots to show weight changes. It displays up to 100 rows per table. The lab uses an isolated 256 MiB Wasm instance, an execution timeout, a 10,000-row output limit and a 2 MiB snapshot reply limit. Handwritten DDIR bypasses SQL's intermediate bound. An expensive graph may exhaust memory or time out. Run a simpler graph to restart the worker.
 
 ## Solve a streaming challenge
 
@@ -96,7 +132,7 @@ npm test
 DEMO_URL=https://jubrad.github.io/dataflotilla-site/ npm test
 ```
 
-The checks exercise the real Wasm artifact, including all nine challenges, saved progress, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
+The checks exercise all four Flow lab languages against the real Wasm artifact. They also cover all nine challenges, saved progress, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
 
 ## Refresh the engine
 

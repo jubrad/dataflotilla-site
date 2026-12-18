@@ -1,0 +1,41 @@
+header .wrap{flex-direction:row;align-items:center}
+header nav.site-nav{display:flex;align-items:center;gap:3px;justify-content:center}
+header .site-nav a,header #help{background:transparent;border:none;font:600 14px system-ui;color:var(--green);text-decoration:none;border-radius:8px;padding:8px 12px;white-space:nowrap}
+header .site-nav a:hover,header #help:hover:enabled{background:#f1f6f0;text-decoration:none}
+header .site-nav a[aria-current]{background:#dff1e8;color:#115340}
+header #help{border:1px solid #cad5ce}
+header .head-actions{gap:14px}
+dialog{width:min(595px,94vw);max-height:87dvh;border:0;border-radius:16px;padding:24px;font:15px/1.48 system-ui;color:var(--ink)}
+dialog::backdrop{background:#10292180}
+dialog form{float:right}
+dialog form button{font-size:20px;padding:3px 10px}
+dialog h2{font:normal 32px/1.16 Georgia,serif;letter-spacing:-1px}
+dialog li,dialog p{margin-top:10px}
+dialog ol{padding-left:21px}
+dialog summary{cursor:pointer;font-weight:650}
+dialog details{padding:13px 0 0;margin-top:15px;border-top:1px solid var(--line)}
+dialog details p{font-size:14px}
+.walk{display:flex;gap:6px;align-items:center;justify-content:space-between;background:var(--paper);border-radius:10px;padding:14px 10px;margin:16px 0;font-size:13px;text-align:center;color:var(--green)}
+.walk span{flex:1;font-weight:650}
+.walk small{font:12px/1.4 var(--mono);margin-top:3px}
+@media(max-width:1210px){header .site-nav a,header #help{font-size:13px;padding:7px 9px}header .head-actions{gap:8px}header .head-actions #state{font-size:0}header .head-actions #state:before{margin:0}}
+@media(max-width:959px){
+  header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:9px}
+  header .site-nav{order:3;width:100%}
+  header .site-nav a{flex:1;text-align:center}
+}
+@media(max-width:590px){
+  header .site-nav a,header #help{font-size:12px;padding:7px 5px}
+  header .brand{font-size:18px;gap:6px}
+  header .brand img{width:32px}
+  header .head-actions button{font-size:12px;padding:7px}
+  header .head-actions{gap:5px}
+  header nav.site-nav{gap:0}
+  dialog{padding:18px}
+  .walk small{font-size:10px}
+}
+@media(max-width:405px){
+  header .site-nav a{font-size:11px;padding-inline:2px}
+  header .head-actions #reset{font-size:0}
+  header .head-actions #reset:after{content:'↺';font-size:16px;line-height:1}
+}

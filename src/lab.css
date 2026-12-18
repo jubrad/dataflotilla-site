@@ -1,0 +1,68 @@
+.controls,#langs{display:flex;align-items:center;gap:8px}
+#auto{min-width:122px;padding:10px 15px}
+.lab{display:grid;gap:var(--gap,14px);grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:minmax(295px,1.24fr) minmax(180px,1fr);flex:1;min-height:0}
+.lab .scroll{flex:1;max-height:none}
+.lab .heading{gap:10px}
+#langs{gap:3px}
+#langs button{font-size:14px;background:none;border:0;color:#d7e8e0;padding:7px 11px}
+#langs button[aria-pressed=true]{background:#fbe3c2;color:#493116}
+#langs button:hover{box-shadow:inset 0 0 0 1px #8bbdac}
+.lab select,.lab #inspect{font-size:13px;padding:6px 10px;max-width:42%}
+#code{flex:1;min-height:0;overflow:hidden;background:#102e29}
+.cm-editor{height:100%}
+#code .cm-scroller,#ddir{font:14px/1.6 var(--mono)}
+#code .cm-content{padding:12px 0;caret-color:white}
+#code .cm-line{padding-left:10px}
+#code .cm-gutters{background:transparent;color:#83ac9c;border:none}
+#code .cm-editor.cm-focused{outline:2px solid #92dabc;outline-offset:-2px}
+#code .cm-selectionBackground,#code .cm-content ::selection{background-color:#386a63}
+#hint{font-size:13px}
+#inputs{display:grid;grid-template-columns:1.4fr 1fr;align-content:start;gap:12px}
+#inputs>div{overflow:auto}
+#inputs h3{font:600 15px var(--mono);margin:3px 0 8px}
+.lab th,.lab td{padding:7px 8px}
+#inputs td,#inputs th{padding:6px 5px}
+#inputs th{text-transform:none;font:600 13px var(--mono);letter-spacing:0}
+#inputs .touched{background:#fff2dc}
+#event,#notice{padding:10px var(--inset,18px);font-size:13px;color:#385b50;background:#f4f8f4;overflow-wrap:anywhere}
+#event{margin-top:auto;font-family:var(--mono)}
+#notice{margin:0 var(--inset,18px) 8px;border-radius:7px;padding:7px 10px;max-height:82px;overflow:auto}
+#notice[data-status=error]{background:#ffebe4;color:#9c331d}
+#notice[data-status=dirty]{background:#fff2da;color:#814419}
+#output{margin-right:auto}
+#inspect{margin-left:auto}
+#plan{width:min(880px,94vw)}
+#ddir{padding:15px;border-radius:10px;background:#102e29;color:#fff8ec;overflow:auto;max-height:53vh}
+#edit{color:white;background:var(--green)}
+@media(min-width:960px) and (max-height:730px){
+  .lab{grid-template-rows:minmax(248px,1.25fr) minmax(180px,1fr)}
+  #inputs td,#inputs th,.lab td,.lab th{padding-block:4px}
+  #code .cm-scroller{line-height:1.4;font-size:13px}
+  #inputs h3{margin:0 0 4px}
+  #event,.lab .note,#notice{padding-block:5px}
+  .lab .heading{height:44px}
+  #hint{font-size:12px}
+}
+@media(max-width:959px){
+  .lab{grid-template-columns:100%;grid-template-rows:330px auto auto auto}
+  .lab .scroll{max-height:280px}
+  .intro{align-items:start;flex-direction:column}
+  .changes{min-height:195px}
+  .lab .heading,.lab .apply{padding:12px}
+  #event{margin-top:10px}
+  #rows{margin-bottom:12px}
+}
+@media(max-width:560px){
+  .lab .heading{gap:5px}
+  .lab h2{font-size:17px}
+  #langs button{font-size:12px;padding:6px}
+  .lab select,.lab #inspect{font-size:12px;max-width:34%;padding:5px}
+  #code .cm-scroller{font-size:12px}
+  #hint{font-size:12px}
+  #auto,.controls button{min-width:auto;padding:9px 12px;font-size:13px}
+  #inputs td,#inputs th{font-size:12px;padding:6px 3px}
+  #inputs{gap:9px;padding-inline:12px}
+}
+@media(min-width:960px) and (max-height:640px){
+  footer{padding-block:3px;margin-top:5px}
+}

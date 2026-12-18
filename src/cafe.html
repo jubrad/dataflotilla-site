@@ -4,17 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Try a live SQL materialized view in your browser using Dataflotilla and Differential Dataflow.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
 <title>Dataflotilla · Live SQL</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
 <script defer src="./app.js"></script>
 </head>
 <body>
-<header><div class="wrap">
-<a class="brand" href="./" aria-label="Dataflotilla challenges"><img src="./mark.svg" alt="" width="44">Dataflotilla</a>
-<div class="head-actions"><a class="mode" href="./database.html">Database →</a><span id="state" role="status">Loading SQL engine…</span><button id="reset">↺ &nbsp; Reset</button></div>
-</div></header>
+<!-- header -->
 <main class="wrap">
 <section class="intro">
 <div><p class="eyebrow">Interactive demo &nbsp; / &nbsp; SQL on WebAssembly</p>
@@ -66,5 +63,5 @@ FROM sales;</textarea>
 <p>The input table is <code>orders(drink TEXT PRIMARY KEY, units BIGINT, price BIGINT)</code>. Prices are whole dollars. Try a grouped aggregate or filter. A materialized view must be unordered and have unique output column names.</p>
 <p>Applying a view definition creates a new in-memory connection with the current orders. The subscription starts with a fresh snapshot. The SQL query box runs a single SELECT or VALUES statement against the current connection. Its result stays fixed while the simulation continues. Run it again for a new snapshot. Reset restores the original orders and SQL. Refreshing discards all data.</p>
 </details>
-<a href="./" target="_blank" rel="noopener">Challenges</a><span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<a href="./">Challenges</a><span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
 </body></html>

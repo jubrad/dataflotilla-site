@@ -12,10 +12,7 @@
 <script defer src="./play.js"></script>
 </head>
 <body>
-<header><div class="wrap">
-<a class="brand" href="./"><img src="./mark.svg" alt="" width="44">Dataflotilla</a>
-<nav aria-label="Explore"><button id="help">How it works</button><a href="./cafe.html">Streaming demo</a><a href="./database.html">SQL workspace</a></nav>
-</div></header>
+<!-- header -->
 <main class="wrap">
 <section class="intro">
 <div><p class="eyebrow">Learn live SQL &nbsp; / &nbsp; In your browser</p><h1>Streaming challenges</h1></div>
@@ -66,18 +63,5 @@
 <h2 id="schema-title">Source schema</h2>
 <pre id="ddl"></pre>
 <p id="returns"></p>
-</dialog>
-<dialog id="directions" aria-labelledby="help-title">
-<form method="dialog"><button aria-label="Close help">×</button></form>
-<h2 id="help-title">How it works</h2>
-<p class="key"><span class="easy">Easy</span><span class="medium">Medium</span><span class="hard">Hard</span><span class="expert">Expert</span></p>
-<ol>
-<li><strong>Read the task.</strong> Watch the source tables change. Pause the stream to inspect a row, or step forward one change at a time.</li>
-<li><strong>Write a SELECT or WITH query.</strong> Use Schema to inspect the source tables, then write a query that returns the requested columns in order. Row order and column names can differ. For recursive queries, use UNION to deduplicate paths on each round. Values, types and duplicate counts matter.</li>
-<li><strong>Run &amp; check.</strong> Dataflotilla installs your materialized view in WebAssembly. Watch the comparison as it checks 512 snapshots across two streams. It checks every write and samples the display for speed. Afterward, it returns to the first difference so you can inspect it and step forward.</li>
-<li><strong>Keep exploring.</strong> Green ✓ means a match. Red × marks a missing, extra or incorrect row. A matching snapshot alone doesn’t solve the challenge. The editor opens blank. Load a saved draft or your last passing query with <strong>Draft</strong> or <strong>My solution</strong>.</li>
-</ol>
-<p>Everything runs in your tab. Clearing site data removes saved progress.</p>
-<p><a href="./cafe.html">Watch the café demo</a> · <a href="./database.html#guide">Take the SQL tour</a></p>
 </dialog>
 </body></html>

@@ -29,6 +29,8 @@ export function connect(instance) {
     return reply;
   }
   return {
+    installFlow: request => run(JSON.stringify(request), 6),
+    advanceFlow: changes => run(JSON.stringify(changes), 7),
     execute: sql => run(sql, 1),
     query: sql => run(sql, 0),
     statement: sql => run(sql, 5),

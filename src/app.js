@@ -1,3 +1,4 @@
+import './navigation.js';
 import {menu,update} from './menu.js';
 
 const $ = selector => document.querySelector(selector);

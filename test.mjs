@@ -1,3 +1,4 @@
+import {checkLab} from './lab.test.mjs';
 import {checkChallenges} from './challenge.test.mjs';
 import {checkWorkspace} from './database.test.mjs';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ try {
   context.on('request', req=>requests.push(req.url()));
   context.on('response', res=>{if (res.status()>=400) errors.push(res.url()+' '+res.status())});
   page.on('pageerror', e=>errors.push(e.message));
-  page.on('console', msg=>{if (msg.type()==='error') errors.push(msg.text())});
+  page.on('console', msg=>{if (msg.type()==='error') errors.push(msg.location().url+' '+msg.text())});
   const shot = async name=>{
     if (process.env.SCREENSHOTS) await page.screenshot({path:join(process.env.SCREENSHOTS,name+'.png'),fullPage:true});
   };
@@ -159,9 +160,10 @@ try {
     await shot('cafe-mobile');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await checkWorkspace(page,base,requests,shot);
+    await checkLab(page,shot);
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
-    console.log('Passed streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
+    console.log('Passed Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
   } catch (e) {
     console.error(errors,(await page.locator('body').innerText()).slice(0,1000));
     throw e;

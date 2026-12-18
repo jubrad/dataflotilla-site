@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Start an empty SQL database in your browser or take a guided tour of incremental views with Dataflotilla.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
 <title>Dataflotilla · SQL workspace</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
@@ -12,10 +12,7 @@
 <script defer src="./database.js"></script>
 </head>
 <body>
-<header><div class="wrap">
-<a class="brand" href="./" target="_blank" rel="noopener" aria-label="Dataflotilla challenges"><img src="./mark.svg" alt="" width="44">Dataflotilla</a>
-<div class="head-actions"><a class="mode" href="./cafe.html" target="_blank" rel="noopener">← Café demo</a><span id="state" role="status">Opening database…</span><button id="reset">↺ &nbsp; Reset</button></div>
-</div></header>
+<!-- header -->
 <main class="wrap">
 <section class="intro">
 <div><p class="eyebrow">In memory &nbsp; / &nbsp; SQL on WebAssembly</p>
@@ -67,5 +64,5 @@
 <p>Each successful write advances the database epoch. The Changes panel follows one view and shows up to 100 recent entries. Switching views starts a fresh snapshot. Query results show up to 100 rows, with weight counting copies of each row.</p>
 <p>Everything runs in memory on one worker. Reloading or leaving this page discards this session. Large statements may hit the worker's memory, time or row limits.</p>
 </details>
-<a href="./" target="_blank" rel="noopener">Challenges</a><span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<a href="./">Challenges</a><span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
 </body></html>
