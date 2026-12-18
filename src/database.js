@@ -37,7 +37,7 @@ function paintLesson() {
   const button=$('advance');
   if (finished) {
     $('lesson-title').textContent='Your views are live';
-    $('lesson-text').textContent='Try another shipment. Add 12 crates to Lima and watch busy_ports change. Reset clears the database and restarts the guide.';
+    $('lesson-text').textContent='Each run adds 12 crates to Lima with a new shipment ID. Watch busy_ports change. Reset clears the database and restarts the guide.';
     button.textContent='Load challenge →';
   } else if (active) {
     $('lesson-title').textContent=lessons[step].title;
@@ -52,7 +52,7 @@ function paintLesson() {
 }
 $('advance').onclick=()=>{
   if (step===lessons.length) {
-    loadSql("INSERT INTO cargo VALUES (4, 'Lima', 12);");
+    loadSql("INSERT INTO cargo\nSELECT COALESCE(MAX(id), 0) + 1, 'Lima', 12\nFROM cargo;");
     return;
   }
   if (!guiding) {

@@ -1,6 +1,22 @@
 # Dataflotilla · SQL in your browser
 
-[Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/)
+[Streaming challenges](https://jubrad.github.io/dataflotilla-site/) · [Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/cafe.html)
+
+## Solve a streaming challenge
+
+Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Edit the starter SELECT, watch the changing inputs, and use **Run & check** to install your answer as a materialized view. Green ✓ marks matching rows and red × marks differences. The checker stops at the first mismatch. Use **Step** to advance one write or **Play** to keep watching.
+
+| Challenge | Skill |
+| --- | --- |
+| [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy) | Filter shipments at a threshold |
+| [Port totals](https://jubrad.github.io/dataflotilla-site/#totals) | Group and sum live data |
+| [Busy docks](https://jubrad.github.io/dataflotilla-site/#busy) | Filter aggregate results |
+| [Freight fees](https://jubrad.github.io/dataflotilla-site/#fees) | Join two changing sources |
+| [Quiet harbors](https://jubrad.github.io/dataflotilla-site/#idle) | Include ports with no cargo |
+
+The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. The actual rows come from applying signed subscription updates emitted by the Wasm engine. Both streams must match at every step, including the initial snapshots, for 22 checks on cargo challenges or 26 on challenges with rates. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
+
+The page keeps each draft, latest passing solution and last challenge in this browser's local storage. Use **My solution** to reload a passing query. The starter runs on page load. Stored SQL runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
 
 ## Start with an empty database
 
@@ -74,7 +90,7 @@ npm test
 DEMO_URL=https://jubrad.github.io/dataflotilla-site/ npm test
 ```
 
-The checks exercise the real Wasm artifact, including a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
+The checks exercise the real Wasm artifact, including all five challenges, saved progress, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
 
 ## Refresh the engine
 

@@ -174,3 +174,5 @@ details[open]{flex-basis:100%}
   .head-actions{gap:6px}
   .head-actions button{font-size:12px;padding:6px}
 }
+
+a.brand{text-decoration:none;color:var(--ink)}

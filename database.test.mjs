@@ -77,9 +77,14 @@ export async function checkWorkspace(page,base,requests,shot) {
   await page.click('#advance');
   await run();
   assert.deepEqual((await rows('#events'))[0],['4','+1','Lima · 21']);
+  await run();
+  assert.deepEqual((await rows('#events')).slice(0,2),[['5','−1','Lima · 21'],['5','+1','Lima · 33']]);
+  await page.click('#advance');
+  await run();
+  assert.deepEqual((await rows('#events'))[1],['6','+1','Lima · 45']);
   await page.selectOption('#follow','by_port');
   await idle();
-  assert.deepEqual((await rows('#events')).map(r=>r[2]).sort(),['Lima · 21','Oslo · 9']);
+  assert.deepEqual((await rows('#events')).map(r=>r[2]).sort(),['Lima · 45','Oslo · 9']);
   await reset();
   await run('SELECT * FROM by_port',true);
   assert.equal(requests.length,requestCount);

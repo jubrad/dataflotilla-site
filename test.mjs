@@ -1,3 +1,4 @@
+import {checkChallenges} from './challenge.test.mjs';
 import {checkWorkspace} from './database.test.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
@@ -44,7 +45,7 @@ try {
     await page.waitForFunction(()=>!document.querySelector('#preset').disabled);
   };
   try {
-    await page.goto(base.href);
+    await checkChallenges(page,base,requests,shot);
     const initial = [['Espresso','4','12','1'],['Latte','6','30','1'],['Matcha','3','18','1']];
     await check(1,initial);
     await shot('cafe');
@@ -160,7 +161,7 @@ try {
     await checkWorkspace(page,base,requests,shot);
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
-    console.log('Passed café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
+    console.log('Passed streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
   } catch (e) {
     console.error(errors,(await page.locator('body').innerText()).slice(0,1000));
     throw e;

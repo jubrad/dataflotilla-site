@@ -3,68 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Try a live SQL materialized view in your browser using Dataflotilla and Differential Dataflow.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
-<title>Dataflotilla · Live SQL</title>
+<meta name="description" content="Solve five live SQL challenges in your browser. Create materialized views and compare their results as shipments and prices change.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<title>Dataflotilla · Streaming challenges</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
-<script defer src="./app.js"></script>
+<link rel="stylesheet" href="./play.css">
+<script defer src="./play.js"></script>
 </head>
 <body>
 <header><div class="wrap">
-<div class="brand"><img src="./mark.svg" alt="" width="44">Dataflotilla</div>
-<div class="head-actions"><a class="mode" href="./database.html">Database →</a><span id="state" role="status">Loading SQL engine…</span><button id="reset">↺ &nbsp; Reset</button></div>
+<a class="brand" href="./"><img src="./mark.svg" alt="" width="44">Dataflotilla</a>
+<nav aria-label="Explore"><button id="help">How it works</button><a href="./cafe.html">Streaming demo</a><a href="./database.html">SQL workspace</a></nav>
 </div></header>
 <main class="wrap">
 <section class="intro">
-<div><p class="eyebrow">Interactive demo &nbsp; / &nbsp; SQL on WebAssembly</p>
-<h1>Live café sales</h1>
-<p>Change an order to update the view. SQL runs entirely in this tab.</p></div>
-<div class="actions"><a href="#query">SQL query ↓</a><button id="auto" disabled>▶ &nbsp; Simulate orders</button></div>
+<div><p class="eyebrow">Learn live SQL &nbsp; / &nbsp; In your browser</p><h1>Streaming challenges</h1></div>
+<div class="journey"><span id="progress">0 of 5 solved</span><nav id="levels" aria-label="Challenges"></nav></div>
 </section>
-<p id="error" role="alert" hidden></p>
-<div class="grid">
-<section class="card orders"><div class="heading"><h2>Orders</h2><span class="pill">Input table</span></div>
-<div id="menu"></div>
-<p id="write">Waiting for the first orders…</p>
+<div class="arena">
+<section class="card brief">
+<div class="heading"><span id="number"></span><button id="hint">Hint</button></div>
+<div class="story"><h2 id="title"></h2><p id="task"></p><p id="guidance" hidden></p></div>
+<div id="goal"></div>
 </section>
-<section class="card editor view">
-<div class="heading"><h2>View definition</h2>
-<select id="preset" aria-label="SQL preset"><option>By drink</option><option>Total sales</option><option>Best sellers</option><option disabled>Custom</option></select></div>
-<div class="code"><div><b>CREATE MATERIALIZED VIEW</b> sales <b>AS</b></div>
-<textarea id="sql" aria-label="SQL query for the sales view" spellcheck="false" rows="5" autocapitalize="off"></textarea></div>
-<div class="apply"><span id="hint">Edit the query to try your own view.</span><button id="install" disabled>Apply SQL</button></div>
-</section>
-<section class="card result"><div class="heading"><h2>Current sales</h2><span id="epoch" class="pill">View</span></div>
-<div class="scroll"><table aria-label="Materialized sales"><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
-<p id="empty">Loading the first snapshot…</p>
-<p class="note">Weight counts copies. Revenue is in dollars.</p>
-</section>
-<section class="card feed"><div class="heading"><h2>Change stream</h2><span class="pill">Sales subscription</span></div>
-<div class="scroll"><table aria-label="Subscription changes"><thead><tr><th>Epoch</th><th>Diff</th><th>Row values</th></tr></thead><tbody id="events"></tbody></table></div>
-<p class="note"><strong>−1</strong> retracts the old row. <strong>+1</strong> inserts the new one.</p>
-</section>
-<section class="card editor ad-hoc">
-<div class="heading"><h2>SQL query</h2><span class="tag">Read only</span></div>
-<div class="code">
-<textarea id="query" aria-label="SQL query" spellcheck="false" rows="4" autocapitalize="off">SELECT *
-FROM sales;</textarea>
+<section class="card editor">
+<div class="heading"><h2>Your SQL</h2><div class="tools">
+<button id="starter">Starter</button><button id="solution" hidden>My solution</button></div></div>
+<div class="code"><div><b>CREATE MATERIALIZED VIEW</b> answer <b>AS</b></div>
+<textarea id="sql" aria-label="Challenge SQL" autocapitalize="off" autocomplete="off" rows="6" spellcheck="false"></textarea></div>
+<div class="apply">
+<div id="notice" role="status">Opening the SQL engine…</div>
+<button id="run" title="Ctrl or ⌘ + Enter" disabled>Run &amp; check</button>
 </div>
-<div class="apply"><span>Query <code>orders</code> or <code>sales</code> · ⌘ / Ctrl + Enter</span><button id="run" disabled>Run query</button></div>
 </section>
-<section class="card snapshot">
-<div class="heading"><h2>Query results</h2><span class="pill" id="snapshot">Snapshot</span></div>
-<p id="query-error" role="alert" hidden></p>
-<div class="scroll"><table aria-label="Query results"><thead id="query-columns"></thead><tbody id="query-rows"></tbody></table></div>
-<p class="note" id="query-status" role="status">Run a query to see a snapshot of the current data.</p>
+<section class="card inputs">
+<div class="heading"><h2>Live sources</h2><div class="tools">
+<button id="pause" disabled>Pause</button><button id="step" disabled>Step →</button></div></div>
+<div id="sources" class="scroll"></div>
+<div id="mutation">Starting stream…</div>
+</section>
+<section class="card comparison">
+<div class="heading"><h2>Live comparison</h2><span class="pill" id="epoch">Loading</span></div>
+<div id="output" class="scroll">
+<table aria-label="Expected and live results">
+<thead><tr><th>Expected</th><th>Your live result</th></tr>
+<tr><th id="expected"></th><th id="actual"></th></tr></thead>
+<tbody id="pairs"></tbody>
+</table>
+</div>
+<div class="legend"><span id="matched">✓ Match</span><span id="different">× Difference</span><span id="source-label"></span>
+<button id="next" hidden>Next challenge →</button></div>
 </section>
 </div>
 </main>
-<footer class="wrap">
-<details><summary>How does it work?</summary>
-<p>Dataflotilla compiles your SQL into Differential Dataflow IR and installs it on a single Timely worker. Each button changes the quantity of a drink with a SQL UPDATE. Each successful write produces a new logical epoch. The view processes the changes and emits signed rows, including a retraction when a previous result disappears.</p>
-<p>The input table is <code>orders(drink TEXT PRIMARY KEY, units BIGINT, price BIGINT)</code>. Prices are whole dollars. Try a grouped aggregate or filter. A materialized view must be unordered and have unique output column names.</p>
-<p>Applying a view definition creates a new in-memory connection with the current orders. The subscription starts with a fresh snapshot. The SQL query box runs a single SELECT or VALUES statement against the current connection. Its result stays fixed while the simulation continues. Run it again for a new snapshot. Reset restores the original orders and SQL. Refreshing discards all data.</p>
-</details>
-<span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<footer class="wrap"><span id="storage">Drafts and solutions stay in this browser.</span>
+<a href="./database.html#guide">Guided SQL tour</a><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<dialog id="directions" aria-labelledby="help-title">
+<form method="dialog"><button aria-label="Close help">×</button></form>
+<h2 id="help-title">How it works</h2>
+<ol>
+<li><strong>Read the task.</strong> Watch the source tables change. Pause the stream to inspect a row, or step forward one change at a time.</li>
+<li><strong>Write a SELECT.</strong> Edit the starter query to produce the requested columns in order. Row order and column names can differ. Values, types and duplicate counts matter.</li>
+<li><strong>Run &amp; check.</strong> Dataflotilla installs your materialized view in WebAssembly. It processes two sequences of changes and checks the initial results and every update. The first difference pauses the stream for inspection.</li>
+<li><strong>Keep exploring.</strong> Green ✓ means a match. Red × marks a missing, extra or incorrect row. A matching snapshot alone doesn’t solve the challenge. Passing SQL is saved separately from your draft, under <strong>My solution</strong>.</li>
+</ol>
+<p>Everything runs in your tab. Clearing site data removes saved progress.</p>
+<p><a href="./cafe.html">Watch the café demo</a> · <a href="./database.html#guide">Take the SQL tour</a></p>
+</dialog>
 </body></html>
