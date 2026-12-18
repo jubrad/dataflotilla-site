@@ -49,6 +49,32 @@ try {
     await shot('cafe');
     await context.setOffline(true);
     const count = requests.length;
+    // A full results panel or a long SQL statement must never resize the
+    // view editor. Exercise both scroll directions with the real engine.
+    const bigQuery='VALUES\n'+Array.from({length:101},(_,i)=>`(${i}, '${'wide'.repeat(24)}')`).join(',\n');
+    for (const [width,height] of [[960,600],[1280,720],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      const editor = page.locator('#sql');
+      await query('SELECT * FROM sales');
+      const original = await editor.boundingBox();
+      const definition = await editor.inputValue();
+      await editor.fill('SELECT drink FROM orders'+ '\n-- More SQL'.repeat(40));
+      assert.deepEqual(await editor.boundingBox(),original);
+      assert.ok(await editor.evaluate(el=>el.scrollHeight>el.clientHeight));
+      await editor.fill(definition);
+      assert.equal((await query(bigQuery)).length,100);
+      assert.deepEqual(await editor.boundingBox(),original);
+      assert.ok(await page.locator('#query').evaluate(el=>el.scrollHeight>el.clientHeight));
+      assert.ok(await page.locator('.snapshot .scroll').evaluate(el=>
+        el.scrollHeight>el.clientHeight && el.scrollWidth>el.clientWidth));
+      assert.ok(await page.evaluate(()=>{
+        const doc=document.documentElement;
+        return doc.scrollWidth<=innerWidth && doc.scrollHeight<=innerHeight &&
+          [...document.querySelectorAll('.card')].every(el=>
+            el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight);
+      }),`Clipped or overflowing panels at ${width} × ${height}`);
+    }
+    await page.setViewportSize({width:1280,height:720});
     assert.deepEqual(await query('SELECT * FROM sales ORDER BY drink'),initial);
     assert.equal(await page.textContent('#snapshot'),'Epoch 1');
     assert.deepEqual(await query('SELECT SUM(units) AS n FROM orders',true),[['13','1']]);
