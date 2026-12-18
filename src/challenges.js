@@ -12,23 +12,20 @@ export const challenges = [
     description:'The dock needs a crane for shipments of 10 crates or more. Return the ID, port and crate count of every shipment needing a crane.',
     columns:['id','port','crates'],
     hint:'Add a WHERE clause. Include shipments with exactly 10 crates.',
-    starter:'SELECT id, port, crates\nFROM cargo',
     expected:({cargo})=>cargo.filter(row=>row[2]>=10),
   },
   {
     id:'totals', title:'Port totals', skill:'Aggregate',
-    description:'Give the dispatcher one row per port with the total number of crates there. Omit ports with no shipments.',
+    description:'Return one row per port with a positive net crate total. Include negative corrections in the sum. Omit ports at zero or below.',
     columns:['port','total'],
-    hint:'Use SUM(crates) and GROUP BY port. COUNT counts shipments, not crates.',
-    starter:'SELECT port, crates AS total\nFROM cargo',
-    expected:totals,
+    hint:'Group by port first. Use HAVING to filter the sum after all corrections are included.',
+    expected:s=>totals(s).filter(([,n])=>n>0),
   },
   {
     id:'busy', title:'Busy docks', skill:'Filter groups',
     description:'Flag ports with at least 20 crates in total. Return one row per qualifying port, with its total crate count.',
     columns:['port','total'],
     hint:'HAVING filters groups after SUM has been computed. Include the boundary value.',
-    starter:'SELECT port, SUM(crates) AS total\nFROM cargo\nGROUP BY port',
     expected:s=>totals(s).filter(([,n])=>n>=20),
   },
   {
@@ -36,7 +33,6 @@ export const challenges = [
     description:'Each port sets a fee per crate. Show the ID and full fee for every shipment. Existing bills must update when a port changes its rate.',
     columns:['id','bill'],
     hint:'Join cargo and rates on port. Multiply each shipment’s crates by its port’s fee.',
-    starter:'SELECT id, crates AS bill\nFROM cargo',
     expected:({cargo,rates})=>{
       const fees=new Map(rates);
       return cargo.map(([id,p,n])=>[id,n*fees.get(p)]);
@@ -47,10 +43,20 @@ export const challenges = [
     description:'Show every port listed in rates, including empty ports. Count shipments per port. An empty port must have a count of zero.',
     columns:['port','shipments'],
     hint:'Start from rates. LEFT JOIN cargo and count a column such as cargo.id that is null when no shipment matches.',
-    starter:'SELECT port, COUNT(*) AS shipments\nFROM cargo\nGROUP BY port',
     expected:({cargo,rates})=>rates.map(([p])=>[p,cargo.filter(row=>row[1]===p).length]),
   },
 ];
+
+export const writesPerStream=255;
+export const totalChecks=2*(writesPerStream+1);
+
+// Seeded so a failing write can always be replayed for inspection.
+function randomFor(seed) {
+  return limit=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return Math.floor(seed*limit/4294967296);
+  };
+}
 
 // One change per step. Both routes end where they began, so the live
 // stream can continue indefinitely without reinstalling the view.
@@ -63,6 +69,7 @@ export function route(task,variant=0) {
   const events=[
     ['cargo',id+1,[a,20-x]],
     ['cargo',id+2,[b,10]],
+    ['cargo',id+3,[c,0]],
     ['cargo',id+3,[c,23]],
     ['rates',a,[7]],
     ['cargo',id,[b,11]],
@@ -74,19 +81,61 @@ export function route(task,variant=0) {
     ['cargo',id,[a,x]],
     ['cargo',id+1,[a,y]],
   ].filter(([table])=>task.rates || table==='cargo');
+  const set=(offset,port,n)=>['cargo',id+offset,[port,n]];
+  if(task.id==='totals') {
+    // A zero-only port, cancellation, net deficit, then a positive balance.
+    // Filtering individual inputs before aggregation gives the wrong answer.
+    events.push(set(1,a,-x),set(1,a,-x-1),set(1,a,-1));
+  }
+  events.push(['cargo',id,null],['cargo',id+1,null],['cargo',id+2,null]);
+  const rand=randomFor(0xd0c0+variant);
+  const ports=[a,b,c];
+  const occupied=new Set();
+  const amounts=[0,1,9,10,11,19,20,21,50];
+  if(task.id==='totals') amounts.push(-1,-10,-20,-30);
+  // Reserve the tail for restoring the initial state. Every optional key
+  // gets a final value before removal, so deletes always have a target.
+  const tailSize=5*2+initial.cargo.length+(task.rates?initial.rates.length:0);
+  while(events.length<writesPerStream-tailSize) {
+    const port=ports[rand(ports.length)];
+    if(task.rates && rand(5)===0) {
+      events.push(['rates',port,[rand(15)+1]]);
+      continue;
+    }
+    const offset=rand(8);
+    if(occupied.has(offset) && rand(4)===0) {
+      occupied.delete(offset);
+      events.push(['cargo',id+offset,null]);
+    } else {
+      occupied.add(offset);
+      events.push(set(offset,port,rand(2)?amounts[rand(amounts.length)]:rand(60)));
+    }
+  }
+  for(let i=3;i<8;i++) events.push(set(i,ports[i%3],i),['cargo',id+i,null]);
+  for(const [key,port,n] of initial.cargo) events.push(['cargo',key,[port,n]]);
+  if(task.rates) for(const [port,n] of initial.rates) events.push(['rates',port,[n]]);
   return {initial,events};
 }
 
 // Only internal fixture values enter SQL here.
 const literal=v=>typeof v==='number'?String(v):"'"+v.replaceAll("'","''")+"'";
 const tuple=row=>'('+row.map(literal).join(', ')+')';
-export const fields={cargo:['id','port','crates'],rates:['port','fee']};
+// Use one schema for the source definitions, displayed types and writes.
+const schemas={
+  cargo:{id:'BIGINT PRIMARY KEY',port:'TEXT NOT NULL',crates:'BIGINT NOT NULL'},
+  rates:{port:'TEXT PRIMARY KEY',fee:'BIGINT NOT NULL'},
+};
+const fields=Object.fromEntries(Object.entries(schemas).map(([name,cols])=>[name,Object.keys(cols)]));
+export function sources(task) {
+  return (task.rates?['cargo','rates']:['cargo']).map(name=>{
+    const columns=fields[name].map(field=>field+' '+schemas[name][field]);
+    return {name,types:schemas[name],ddl:'CREATE TABLE '+name+' (\n  '+columns.join(',\n  ')+'\n)'};
+  });
+}
 export function initialize(db,task,state) {
-  db.execute('CREATE TABLE cargo (id BIGINT PRIMARY KEY, port TEXT NOT NULL, crates BIGINT NOT NULL)');
-  db.execute('INSERT INTO cargo VALUES '+state.cargo.map(tuple).join(', '));
-  if(task.rates) {
-    db.execute('CREATE TABLE rates (port TEXT PRIMARY KEY, fee BIGINT NOT NULL)');
-    db.execute('INSERT INTO rates VALUES '+state.rates.map(tuple).join(', '));
+  for(const {name,ddl} of sources(task)) {
+    db.execute(ddl);
+    db.execute('INSERT INTO '+name+' VALUES '+state[name].map(tuple).join(', '));
   }
 }
 function advance(db,state,[table,key,values]) {
@@ -146,11 +195,16 @@ export function compare(expected,actual,columns) {
 export function install(db,task,sql,variant) {
   const {initial:state,events}=route(task,variant);
   initialize(db,task,state);
-  db.execute('CREATE MATERIALIZED VIEW answer AS '+sql);
-  const sub=db.subscribe('answer');
+  let sub;
+  if(sql!==null) {
+    db.execute('CREATE MATERIALIZED VIEW answer AS '+sql);
+    sub=db.subscribe('answer');
+  }
   const bag=new Map();
   let tick=0;
   function frame(change) {
+    const expected=task.expected(state);
+    if(!sub) return {state,change,variant,epoch:tick+(task.rates?2:1),expected};
     const batch=sub.next();
     if(!batch) throw Error('Missing view update.');
     for(const {values,diff} of batch.rows) {
@@ -160,7 +214,7 @@ export function install(db,task,sql,variant) {
       if(n) bag.set(key,{values,diff:n});
       else bag.delete(key);
     }
-    const pairs=compare(task.expected(state),[...bag.values()],sub.columns);
+    const pairs=compare(expected,[...bag.values()],sub.columns);
     const different=pairs.filter(p=>!p.matches).length;
     return {state,change,tick,variant,epoch:batch.epoch,different,
       pairs:pairs.slice(0,50),total:pairs.length,columns:sub.columns.map(c=>c.name)};
@@ -169,21 +223,37 @@ export function install(db,task,sql,variant) {
     initial:frame(null),
     length:events.length,
     next(){return frame(advance(db,state,events[tick++ % events.length]));},
-    close(){sub.close();db.close();},
+    close(){sub?.close();db.close();},
   };
 }
 
-export async function check(open,task,sql) {
-  let checked=0;
+export async function check(open,task,sql,report=()=>{}) {
+  let checked=0,failed=0,first=null,lastUpdate=-Infinity;
   for (let variant=0;variant<2;variant++) {
     const stream=install(await open(),task,sql,variant);
     let frame=stream.initial;
     for(let i=0;i<=stream.length;i++) {
       if(i) frame=stream.next();
       checked++;
-      if(frame.different) return {stream,frame,checked,solved:false};
+      if(frame.different) {
+        failed++;
+        first ??= {variant,index:i};
+      }
+      // Check every commit, but throttle browser renders. Always show the
+      // first failure and both boundaries of each sequence.
+      const now=performance.now();
+      if(now-lastUpdate>=40 || i===0 || i===stream.length || (frame.different && failed===1)) {
+        report({frame,checked,failed,total:totalChecks});
+        lastUpdate=now;
+      }
     }
-    if(variant===1) return {stream,frame,checked,solved:true};
+    if(variant===1 && !first) return {stream,frame,checked,failed,solved:true};
     stream.close();
   }
+  // Return a real subscription at the first counterexample. Step and Play
+  // must continue from that state even after checking hundreds more writes.
+  const stream=install(await open(),task,sql,first.variant);
+  let frame=stream.initial;
+  for(let i=0;i<first.index;i++) frame=stream.next();
+  return {stream,frame,checked,failed,solved:false};
 }

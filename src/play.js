@@ -1,4 +1,4 @@
-import {challenges,fields} from './challenges.js';
+import {challenges,sources,totalChecks} from './challenges.js';
 
 const $=id=>document.getElementById(id);
 const editor=$('sql');
@@ -26,12 +26,17 @@ function unavailable() {
 
 let task,worker,pending,timer,timeout,activeSql,running,frame,queued;
 const key=kind=>task.id+'.'+kind;
+// Preserve previously saved SQL, but require the new positive-total rule
+// before crediting a solution that passed the old Port totals challenge.
+function solved(t) {
+  return !!read(t.id+'.solution') && (t.id!=='totals' || read('totals.positive')==='yes');
+}
 function progress() {
   let count=0;
   const levels=$('levels');
   levels.replaceChildren();
   challenges.forEach((t,i)=>{
-    const done=!!read(t.id+'.solution');
+    const done=solved(t);
     if(done) count++;
     const a=document.createElement('a');
     a.href='#'+t.id;
@@ -44,7 +49,8 @@ function progress() {
   });
   $('progress').textContent=count+' of '+challenges.length+' solved';
   $('solution').hidden=!read(key('solution'));
-  $('next').hidden=!read(key('solution')) || count===challenges.length;
+  $('solution').textContent=solved(task)?'My solution':'Previous SQL';
+  $('next').hidden=!solved(task) || count===challenges.length;
 }
 function controls() {
   const checking=pending?.kind==='check'||!!queued;
@@ -53,7 +59,9 @@ function controls() {
   $('pause').disabled=!frame || checking;
   $('step').disabled=!frame || checking;
   $('pause').textContent=running?'Ⅱ Pause':'▶ Play';
-  $('source-label').textContent=!frame?'':editor.value===activeSql?'':activeSql===task.starter?'Showing starter':'Showing last run';
+  $('source-label').textContent=checking || !frame || !activeSql || editor.value===activeSql?'':'Showing last run';
+  $('draft').hidden=!read(key('draft')) || editor.value===read(key('draft'));
+  $('replay').hidden=!checking;
 }
 function notice(text,error=false) {
   $('notice').textContent=text;
@@ -72,7 +80,7 @@ function setSql(sql) {
   editor.value=sql;
   editor.setSelectionRange(0,0);
   editor.scrollTop=0;
-  editor.oninput();
+  controls();
 }
 editor.oninput=()=>{
   save(key('draft'),editor.value);
@@ -84,7 +92,8 @@ editor.onkeydown=e=>{
     $('run').click();
   }
 };
-$('starter').onclick=()=>setSql(task.starter);
+$('schema').onclick=()=>$('definitions').showModal();
+$('draft').onclick=()=>setSql(read(key('draft')));
 $('solution').onclick=()=>setSql(read(key('solution')));
 $('help').onclick=()=>$('directions').showModal();
 $('hint').onclick=()=>{
@@ -94,7 +103,7 @@ $('hint').onclick=()=>{
 };
 $('next').onclick=()=>{
   const i=challenges.indexOf(task);
-  const next=challenges.slice(i+1).concat(challenges.slice(0,i)).find(t=>!read(t.id+'.solution'));
+  const next=challenges.slice(i+1).concat(challenges.slice(0,i)).find(t=>!solved(t));
   if(next) location.hash=next.id;
 };
 $('pause').onclick=()=>play(!running);
@@ -104,6 +113,10 @@ $('step').onclick=()=>{
 };
 $('run').onclick=()=>{
   play(false);
+  $('replay').value=0;
+  $('replay').max=totalChecks;
+  notice('Checking '+totalChecks+' snapshots…');
+  $('output').scrollTo(0,0);
   const request={kind:'check',id:task.id,sql:editor.value};
   if(pending) {queued=request;controls();}
   else send(request);
@@ -111,15 +124,19 @@ $('run').onclick=()=>{
 
 function renderSource(data) {
   const {state,change}=data;
-  const sources=$('sources');
-  sources.replaceChildren();
-  for(const name of task.rates?['cargo','rates']:['cargo']) {
+  const tables=$('sources');
+  tables.replaceChildren();
+  for(const {name,types} of sources(task)) {
     const table=document.createElement('table');
     table.createCaption().textContent=name;
     const header=table.createTHead().insertRow();
-    for(const column of fields[name]) {
+    for(const [column,type] of Object.entries(types)) {
       const th=document.createElement('th');
       th.textContent=column;
+      const note=document.createElement('small');
+      note.textContent=type.replace('PRIMARY KEY','PK').replace(' NOT NULL','');
+      th.title=column+' '+type;
+      th.append(note);
       header.append(th);
     }
     const body=table.createTBody();
@@ -128,7 +145,7 @@ function renderSource(data) {
       if(change?.table===name && change.key===values[0]) row.className='changed';
       for(const v of values) row.insertCell().textContent=v;
     }
-    sources.append(table);
+    tables.append(table);
   }
   $('mutation').textContent=change?
     change.action+' · '+change.table+' ('+[change.key,...change.values??[]].join(', ')+')':
@@ -145,13 +162,22 @@ function cell(tr,values,weight) {
   td.textContent=values.map(v=>v===null?'NULL':typeof v==='string' && /^[-+]?\d+$/.test(v)?JSON.stringify(v):String(v)).join('  ·  ')+(weight>1?'  ×'+weight:'');
 }
 function render(data) {
-  frame=data;
   renderSource(data);
   $('epoch').textContent='Stream '+(data.variant+1)+' · Epoch '+data.epoch;
   $('expected').textContent=task.columns.join(' · ');
-  $('actual').textContent=data.columns.join(' · ');
+  $('actual').textContent=data.columns?.join(' · ')??'Awaiting SQL';
   const body=$('pairs');
   body.replaceChildren();
+  if(data.expected) {
+    for(const values of data.expected.length?data.expected:[['No rows']]) {
+      const tr=body.insertRow();
+      cell(tr,values);
+      cell(tr,null);
+    }
+    $('matched').textContent='Run your SQL to compare results.';
+    $('different').textContent='';
+    return;
+  }
   for(const {target,row,matches} of data.pairs) {
     const tr=body.insertRow();
     tr.className=matches?'equal':'unequal';
@@ -193,17 +219,26 @@ function send(request) {
   worker.postMessage(request);
 }
 function receive({data}) {
+  if(data.progress) {
+    $('replay').value=data.checked;
+    notice(data.checked+' / '+data.total+' snapshots · '+data.failed+' mismatched');
+    render(data.frame);
+    return;
+  }
   clearTimeout(timeout);
   const request=pending;
   pending=null;
   if(data.error) {
     if(request.kind==='tick'||request.kind==='start') return recover(data.error);
+    if(frame) render(frame);
     notice(data.error,true);
   } else {
-    render(data.frame);
+    frame=data.frame;
+    render(frame);
     if(request.kind==='start') {
-      activeSql=task.starter;
-      notice(editor.value===activeSql?'Edit the query, then check both streams.':'Draft restored. Run to compare it with the target.');
+      activeSql=null;
+      const changed=read(key('solution')) && !solved(task);
+      notice(changed?'New positive-total rule. Recheck your previous SQL.':'Write a SELECT to check '+totalChecks+' snapshots.');
       play(true);
     }
     if(request.kind==='check') {
@@ -211,11 +246,17 @@ function receive({data}) {
       $('output').scrollTo(0,0);
       if(data.solved) {
         save(key('solution'),request.sql);
+        if(task.id==='totals') save('totals.positive','yes');
         progress();
         notice('✓ Solved · All '+data.checked+' snapshots matched.');
         play(true);
       } else {
-        notice('First difference at stream '+(data.frame.variant+1)+', epoch '+data.frame.epoch+'.',true);
+        const mismatch=$('pairs').querySelector('.unequal');
+        if(mismatch) {
+          const header=$('output').querySelector('thead');
+          $('output').scrollTop=mismatch.getBoundingClientRect().top-header.getBoundingClientRect().bottom;
+        }
+        notice(data.failed+' / '+data.checked+' mismatched. First difference at stream '+(frame.variant+1)+', epoch '+frame.epoch+'.',true);
       }
     }
   }
@@ -252,7 +293,10 @@ function choose() {
   $('goal').textContent='Return  '+task.columns.join(' · ');
   $('epoch').textContent='Loading';
   for(const id of ['pairs','sources','expected','actual','matched','different','mutation']) $(id).replaceChildren();
-  editor.value=read(key('draft'))??task.starter;
+  $('ddl').textContent=sources(task).map(s=>s.ddl+';').join('\n\n');
+  $('returns').textContent='Return columns in this order — '+task.columns.join(', ')+'.';
+  editor.value='';
+  editor.setSelectionRange(0,0);
   editor.scrollTop=0;
   notice('Opening the SQL engine…');
   progress();

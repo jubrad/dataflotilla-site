@@ -10,13 +10,13 @@ self.onmessage=async ({data})=>{
     }
     const task=challenges.find(t=>t.id===data.id);
     if(data.kind==='start') {
-      const next=install(await open(),task,task.starter,0);
+      const next=install(await open(),task,null,0);
       active?.close();
       active=next;
       self.postMessage({frame:active.initial});
       return;
     }
-    const {stream,...evaluation}=await check(open,task,data.sql);
+    const {stream,...evaluation}=await check(open,task,data.sql,update=>self.postMessage({progress:true,...update}));
     active?.close();
     active=stream;
     self.postMessage(evaluation);

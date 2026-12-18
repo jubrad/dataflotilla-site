@@ -91,3 +91,11 @@ dialog ol{padding-left:21px}
   .legend{padding-inline:12px}
   .tools button{font-size:11px;padding:6px}
 }
+.check-status{flex:1;min-width:0}
+#replay{height:5px;width:100%;accent-color:#f6b369}
+#ddl{background:#102e29;color:#f3f8ed;font:14px/1.6 var(--mono);padding:16px;border-radius:9px;overflow:auto}
+@media(max-width:500px){
+  .editor .heading{flex-wrap:wrap}
+  #ddl{font-size:12px;padding:10px}
+}
+#sources th small{font:500 10px/1.4 var(--mono);letter-spacing:.02em}

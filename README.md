@@ -4,19 +4,19 @@
 
 ## Solve a streaming challenge
 
-Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Edit the starter SELECT, watch the changing inputs, and use **Run & check** to install your answer as a materialized view. Green ✓ marks matching rows and red × marks differences. The checker stops at the first mismatch. Use **Step** to advance one write or **Play** to keep watching.
+Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Each challenge opens with an empty editor. Inspect the changing inputs and expected output, open **Schema** for the actual source definitions, then write a SELECT. Use **Run & check** to install your answer as a materialized view. Green ✓ marks matching rows and red × marks differences. The live comparison shows sampled results, progress and a running count of mismatched snapshots. Once all checks finish, the stream returns to the first mismatch for inspection. Use **Step** to advance one write or **Play** to keep watching.
 
 | Challenge | Skill |
 | --- | --- |
 | [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy) | Filter shipments at a threshold |
-| [Port totals](https://jubrad.github.io/dataflotilla-site/#totals) | Group and sum live data |
+| [Port totals](https://jubrad.github.io/dataflotilla-site/#totals) | Sum shipments and signed corrections, keeping only positive port totals |
 | [Busy docks](https://jubrad.github.io/dataflotilla-site/#busy) | Filter aggregate results |
 | [Freight fees](https://jubrad.github.io/dataflotilla-site/#fees) | Join two changing sources |
 | [Quiet harbors](https://jubrad.github.io/dataflotilla-site/#idle) | Include ports with no cargo |
 
-The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. The actual rows come from applying signed subscription updates emitted by the Wasm engine. Both streams must match at every step, including the initial snapshots, for 22 checks on cargo challenges or 26 on challenges with rates. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
+The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. The actual rows come from applying signed subscription updates emitted by the Wasm engine. Each sequence has an initial snapshot and 255 writes, for **512 snapshots** in all. Both streams must match at every step. The fixtures include exact thresholds, empty tables, rate changes for join tasks and zero or negative corrections for Port totals. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
 
-The page keeps each draft, latest passing solution and last challenge in this browser's local storage. Use **My solution** to reload a passing query. The starter runs on page load. Stored SQL runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
+The page keeps each draft, latest passing solution and last challenge in this browser's local storage. Use **Draft** or **My solution** to load saved SQL explicitly. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored SQL runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
 
 ## Start with an empty database
 

@@ -29,11 +29,12 @@
 </section>
 <section class="card editor">
 <div class="heading"><h2>Your SQL</h2><div class="tools">
-<button id="starter">Starter</button><button id="solution" hidden>My solution</button></div></div>
+<button id="schema">Schema</button><button id="draft" hidden>Draft</button><button id="solution" hidden>My solution</button></div></div>
 <div class="code"><div><b>CREATE MATERIALIZED VIEW</b> answer <b>AS</b></div>
 <textarea id="sql" aria-label="Challenge SQL" autocapitalize="off" autocomplete="off" rows="6" spellcheck="false"></textarea></div>
 <div class="apply">
-<div id="notice" role="status">Opening the SQL engine…</div>
+<div class="check-status"><div id="notice" role="status">Opening the SQL engine…</div>
+<progress id="replay" aria-label="Snapshots checked" hidden></progress></div>
 <button id="run" title="Ctrl or ⌘ + Enter" disabled>Run &amp; check</button>
 </div>
 </section>
@@ -59,14 +60,20 @@
 </main>
 <footer class="wrap"><span id="storage">Drafts and solutions stay in this browser.</span>
 <a href="./database.html#guide">Guided SQL tour</a><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<dialog id="definitions" aria-labelledby="schema-title">
+<form method="dialog"><button aria-label="Close schema">×</button></form>
+<h2 id="schema-title">Source schema</h2>
+<pre id="ddl"></pre>
+<p id="returns"></p>
+</dialog>
 <dialog id="directions" aria-labelledby="help-title">
 <form method="dialog"><button aria-label="Close help">×</button></form>
 <h2 id="help-title">How it works</h2>
 <ol>
 <li><strong>Read the task.</strong> Watch the source tables change. Pause the stream to inspect a row, or step forward one change at a time.</li>
-<li><strong>Write a SELECT.</strong> Edit the starter query to produce the requested columns in order. Row order and column names can differ. Values, types and duplicate counts matter.</li>
-<li><strong>Run &amp; check.</strong> Dataflotilla installs your materialized view in WebAssembly. It processes two sequences of changes and checks the initial results and every update. The first difference pauses the stream for inspection.</li>
-<li><strong>Keep exploring.</strong> Green ✓ means a match. Red × marks a missing, extra or incorrect row. A matching snapshot alone doesn’t solve the challenge. Passing SQL is saved separately from your draft, under <strong>My solution</strong>.</li>
+<li><strong>Write a SELECT.</strong> Use Schema to inspect the source tables, then write a query that returns the requested columns in order. Row order and column names can differ. Values, types and duplicate counts matter.</li>
+<li><strong>Run &amp; check.</strong> Dataflotilla installs your materialized view in WebAssembly. Watch the comparison as it checks 512 snapshots across two streams. It checks every write and samples the display for speed. Afterward, it returns to the first difference so you can inspect it and step forward.</li>
+<li><strong>Keep exploring.</strong> Green ✓ means a match. Red × marks a missing, extra or incorrect row. A matching snapshot alone doesn’t solve the challenge. The editor opens blank. Load a saved draft or your last passing query with <strong>Draft</strong> or <strong>My solution</strong>.</li>
 </ol>
 <p>Everything runs in your tab. Clearing site data removes saved progress.</p>
 <p><a href="./cafe.html">Watch the café demo</a> · <a href="./database.html#guide">Take the SQL tour</a></p>
