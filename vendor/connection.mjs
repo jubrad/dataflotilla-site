@@ -31,6 +31,7 @@ export function connect(instance) {
   return {
     execute: sql => run(sql, 1),
     query: sql => run(sql, 0),
+    statement: sql => run(sql, 5),
     subscribe(name) {
       const {id,columns} = run(name,2);
       let open = true;

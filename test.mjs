@@ -1,3 +1,4 @@
+import {checkWorkspace} from './database.test.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {join} from 'node:path';
@@ -156,9 +157,10 @@ try {
     assert.deepEqual(await query('SELECT * FROM sales ORDER BY drink'),initial);
     await shot('cafe-mobile');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await checkWorkspace(page,base,requests,shot);
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
-    console.log('Passed Chrome desktop, offline SQL, subscription changes, recovery and mobile reset on '+base);
+    console.log('Passed café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
   } catch (e) {
     console.error(errors,(await page.locator('body').innerText()).slice(0,1000));
     throw e;

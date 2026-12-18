@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Start an empty SQL database in your browser or take a guided tour of incremental views with Dataflotilla.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<title>Dataflotilla · SQL workspace</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./database.css">
+<script defer src="./database.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><img src="./mark.svg" alt="" width="44">Dataflotilla</div>
+<div class="head-actions"><a class="mode" href="./" target="_blank" rel="noopener">← Café demo</a><span id="state" role="status">Opening database…</span><button id="reset">↺ &nbsp; Reset</button></div>
+</div></header>
+<main class="wrap">
+<section class="intro">
+<div><p class="eyebrow">In memory &nbsp; / &nbsp; SQL on WebAssembly</p>
+<h1>SQL workspace</h1>
+<p>Start with an empty database or try the guide. Reset or reload clears your data.</p></div>
+<span class="pill" id="epoch">Epoch 0</span>
+</section>
+<div class="workspace">
+<section class="card guide" aria-label="Guided tour">
+<progress id="progress" aria-label="Guide progress" hidden></progress>
+<div class="heading"><span class="eyebrow" id="step">Guided tour</span><button id="exit" hidden>Exit</button></div>
+<div class="lesson" aria-live="polite"><h2 id="lesson-title"></h2><p id="lesson-text"></p></div>
+<div class="guide-actions"><button id="advance">Start guide →</button><button id="restore" hidden>Restore SQL</button></div>
+</section>
+<section class="card editor">
+<div class="heading"><h2>SQL editor</h2>
+<select id="history" aria-label="Recent statements" disabled><option>History</option></select></div>
+<div class="code"><textarea id="command" aria-label="SQL statement" rows="7" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="SELECT 42 AS answer;"></textarea></div>
+<div class="apply"><span>Run one statement · ⌘ / Ctrl + Enter</span><button id="run" disabled>Run SQL</button></div>
+</section>
+<section class="card catalog">
+<div class="heading"><h2>Schema</h2><span class="pill" id="count">0 objects</span></div>
+<div id="objects" class="scroll"><p class="subtle">No tables or views yet. Start with <code>CREATE TABLE</code>.</p></div>
+<p class="note">Select a name to preview its rows.</p>
+</section>
+<section class="card output">
+<div class="heading"><h2>Results</h2><span class="pill" id="status" role="status">Ready</span></div>
+<div class="scroll" id="result-scroll">
+<p class="subtle" id="message">Run a statement to see its result here.</p>
+<p id="failure" role="alert" hidden></p>
+<table aria-label="Statement results"><thead id="columns"></thead><tbody id="rows"></tbody></table>
+</div>
+<p class="note" id="caption">Queries read a snapshot. Writes update every dependent view.</p>
+</section>
+<section class="card live">
+<div class="heading"><h2>Changes</h2><select id="follow" aria-label="Follow a view" disabled><option>No views</option></select></div>
+<div class="scroll" id="feed-scroll">
+<p class="subtle" id="waiting">Create a materialized view to follow its initial rows and subsequent changes.</p>
+<table aria-label="View changes" id="feed" hidden><thead><tr><th>Epoch</th><th>Diff</th><th>Row values</th></tr></thead><tbody id="events"></tbody></table>
+</div>
+<p class="note" id="feed-status">−1 removes a row. +1 adds a row.</p>
+</section>
+</div>
+</main>
+<footer class="wrap">
+<details><summary>Supported SQL &amp; limits</summary>
+<p>Run one statement at a time. Select text to run only that statement. Try SELECT, VALUES, CREATE TABLE, INSERT, UPDATE, DELETE or CREATE MATERIALIZED VIEW. History keeps your last 30 statements in this tab.</p>
+<p>Use a single inline integer or text primary key. Materialized views need unique column names and an unordered query. This engine supports a subset of PostgreSQL syntax. Reset to remove tables and views.</p>
+<p>Each successful write advances the database epoch. The Changes panel follows one view and shows up to 100 recent entries. Switching views starts a fresh snapshot. Query results show up to 100 rows, with weight counting copies of each row.</p>
+<p>Everything runs in memory on one worker. Reloading or leaving this page discards this session. Large statements may hit the worker's memory, time or row limits.</p>
+</details>
+<span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+</body></html>

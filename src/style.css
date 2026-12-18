@@ -162,3 +162,15 @@ details[open]{flex-basis:100%}
   .apply{gap:6px}
   .apply button{padding-inline:10px}
 }
+.mode{font-size:14px;font-weight:600;text-underline-offset:4px}
+@media(max-width:560px){
+  .mode{font-size:13px}
+  .head-actions{gap:8px}
+  .head-actions button{padding:8px}
+}
+@media(max-width:380px){
+  .brand{font-size:16px;gap:4px}
+  .brand img{width:28px}
+  .head-actions{gap:6px}
+  .head-actions button{font-size:12px;padding:6px}
+}

@@ -13,9 +13,10 @@ const bundle = async (entry,constants={})=>{
   return JSON.stringify(hash(script));
 };
 const worker = await bundle('worker',{__WASM__:JSON.stringify(hash(wasm))});
-await bundle('app',{__WORKER__:worker});
-for(const file of ['style.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
+for (const entry of ['app','database']) await bundle(entry,{__WORKER__:worker});
+for(const file of ['style.css','database.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
 copyFileSync('vendor/notices.txt','dist/notices.txt');
-writeFileSync('dist/index.html', readFileSync('src/index.html','utf8').replace(/\.\/(app.js|style.css|mark.svg)"/g,
+for (const page of ['index.html','database.html'])
+  writeFileSync('dist/'+page, readFileSync('src/'+page,'utf8').replace(/\.\/(app.js|database.js|style.css|database.css|mark.svg)"/g,
     (_,name) => './'+name+'?v='+hash(readFileSync('dist/'+name))+'"'));
 writeFileSync('dist/.nojekyll','');

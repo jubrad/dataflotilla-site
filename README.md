@@ -1,6 +1,29 @@
-# Dataflotilla · Live café sales
+# Dataflotilla · SQL in your browser
 
-[Open the SQL demo](https://jubrad.github.io/dataflotilla-site/)
+[Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/)
+
+## Start with an empty database
+
+The [SQL workspace](src/database.html) opens an independent, in-memory connection with no tables, views or generated data. The [eight-step tour](src/guide.js) loads editable SQL into the same editor. Each statement runs only when you choose **Run SQL** or press **Ctrl/⌘ + Enter**.
+
+Try these in order. Highlight one statement at a time to run it.
+
+```sql
+CREATE TABLE readings (sensor TEXT PRIMARY KEY, temp BIGINT);
+INSERT INTO readings VALUES ('kitchen', 17), ('garden', 24);
+
+CREATE MATERIALIZED VIEW warm AS
+SELECT sensor, temp FROM readings WHERE temp >= 20;
+
+UPDATE readings SET temp = 22 WHERE sensor = 'kitchen';
+SELECT * FROM warm ORDER BY sensor;
+```
+
+**Schema** shows each table or view and its bound columns. Select its name to preview rows without changing your editor. **Changes** subscribes to the most recently created view. Switch views to start with a new snapshot. In this example the garden appears in the first snapshot, then the kitchen joins it after the update.
+
+Each successful data write advances the epoch. A failed statement leaves the previous data intact. The workspace displays up to 100 weighted rows per result, up to 100 recent change entries and 30 statements in history. Reset or reload clears this tab's database and history. Supported statements include `CREATE TABLE`, `CREATE MATERIALIZED VIEW`, `INSERT`, `UPDATE`, `DELETE`, `SELECT` and `VALUES`. The compiler implements a subset of PostgreSQL syntax.
+
+## Live café sales
 
 Add a latte. The change stream retracts the old row and inserts the new one at the same logical epoch. Switch to **Total sales** to see how a single order affects an aggregate, or try your own query.
 
@@ -26,13 +49,13 @@ Press **Run query** or **Ctrl/⌘ + Enter**. The read-only editor accepts a sing
 
 ## How it works
 
-A dedicated [browser worker](src/worker.js) loads the full embedded SQL engine as WebAssembly. It creates an in-memory table called `orders(drink TEXT PRIMARY KEY, units BIGINT NOT NULL, price BIGINT NOT NULL)`. Prices are whole dollars. The editor supplies the query in `CREATE MATERIALIZED VIEW sales AS …`.
+A dedicated [browser worker](src/worker.js) loads the full embedded SQL engine as WebAssembly. In café mode it creates an in-memory table called `orders(drink TEXT PRIMARY KEY, units BIGINT NOT NULL, price BIGINT NOT NULL)`. Prices are whole dollars. The editor supplies the query in `CREATE MATERIALIZED VIEW sales AS …`.
 
 Dataflotilla compiles the view into Differential Dataflow IR and keeps the graph running on a single Timely worker. Each edit to an order executes a SQL update. The [UI](src/app.js) builds the current result from one subscription snapshot and subsequent signed changes. Its weight column counts copies of each row. The change stream shows the most recent 30 entries. A write can advance the epoch with no change to the result.
 
 Applying a definition starts a fresh connection with the current orders. An invalid definition leaves the previous view running. Reloading the page discards all data. After the initial download, queries and data stay in the browser. No database server, account or cross-origin isolation is required.
 
-Use small, unordered queries with unique column names. The embedded compiler accepts a subset of PostgreSQL syntax. Each Wasm instance has a 256 MiB memory limit and requires a conservative bound of 100,000 rows per intermediate stage. The page stops a worker that takes over 30 seconds. Reset starts it again.
+For materialized views, use small, unordered queries with unique column names. The embedded compiler accepts a subset of PostgreSQL syntax. Each Wasm instance has a 256 MiB memory limit and requires a conservative bound of 100,000 rows per intermediate stage. The page stops a worker that takes over 30 seconds. Reset starts it again.
 
 ## Run locally
 
@@ -51,7 +74,7 @@ npm test
 DEMO_URL=https://jubrad.github.io/dataflotilla-site/ npm test
 ```
 
-The checks exercise the real Wasm artifact, including offline updates, concurrent order and view changes, read-only queries, SQL errors, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
+The checks exercise the real Wasm artifact, including a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
 
 ## Refresh the engine
 
