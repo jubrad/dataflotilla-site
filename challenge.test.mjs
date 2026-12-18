@@ -3,12 +3,32 @@ import {compare,challenges,totalChecks,route} from './src/challenges.js';
 
 // These examples serve as browser tests. The grading code is independent
 // of SQL text and does not use this module or these answers.
-const answers={
+export const answers={
   heavy:'SELECT * FROM cargo WHERE crates >= 10',
   totals:'SELECT port, SUM(crates) AS total FROM cargo GROUP BY port HAVING SUM(crates) > 0;',
   busy:'SELECT port, SUM(crates) FROM cargo GROUP BY port HAVING SUM(crates) >= 20',
   fees:'SELECT id, fee * crates FROM cargo JOIN rates ON cargo.port = rates.port',
   idle:'SELECT r.port, COUNT(c.id) FROM rates r LEFT JOIN cargo c ON c.port = r.port GROUP BY r.port',
+  rolling:`SELECT id, SUM(crates) OVER (
+    PARTITION BY port ORDER BY id
+    ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+  ) AS rolling_total FROM cargo`,
+  ranking:`SELECT id, place FROM (
+    SELECT id, DENSE_RANK() OVER (
+      PARTITION BY port ORDER BY crates DESC
+    ) AS place FROM cargo
+  ) AS ranked WHERE place <= 2`,
+  transfer:`SELECT DISTINCT a.src, b.dst
+    FROM routes a JOIN routes b ON a.dst = b.src
+    LEFT JOIN routes d ON d.src = a.src AND d.dst = b.dst
+    WHERE a.src <> b.dst AND d.id IS NULL`,
+  reach:`WITH RECURSIVE reach(src,dst) AS (
+    SELECT src,dst FROM routes
+    UNION
+    SELECT p.src,r.dst FROM reach p
+    JOIN routes r ON p.dst = r.src
+  )
+  SELECT src,dst FROM reach WHERE src <> dst`,
 };
 
 export async function checkChallenges(page,base,requests,shot) {
@@ -26,7 +46,7 @@ export async function checkChallenges(page,base,requests,shot) {
           state[table].splice(i,1);
         } else state[table][i<0?state[table].length:i]=[id,...values];
       }
-      state.cargo.sort(([a],[b])=>a-b);
+      state[task.graph?'routes':'cargo'].sort(([a],[b])=>a-b);
       assert.deepEqual(state,initial,'stream must loop');
     }
   }
@@ -52,8 +72,11 @@ export async function checkChallenges(page,base,requests,shot) {
   };
   await page.goto(base.href);
   await ready();
-  assert.equal(await page.textContent('#progress'),'0 of 5 solved');
+  assert.equal(await page.textContent('#progress'),'0 of 9 solved');
   await page.click('#pause');
+  assert.deepEqual(await page.locator('#levels a').evaluateAll(links=>links.map(a=>
+    a.getAttribute('aria-label').split(', ').at(-1))),
+    ['easy','easy','medium','medium','medium','hard','hard','hard','expert']);
   await shot('challenges');
   await page.click('#help');
   assert.ok(await page.isVisible('#directions'));
@@ -97,14 +120,14 @@ export async function checkChallenges(page,base,requests,shot) {
   await page.click('#step');
   await page.waitForFunction(()=>document.querySelector('#epoch').textContent.endsWith('Epoch 4'));
   assert.match(await run('SELECT * FROM cargo WHERE crates >= 10 AND id < 10'),/stream 2/);
-  assert.equal(await page.textContent('#progress'),'0 of 5 solved');
+  assert.equal(await page.textContent('#progress'),'0 of 9 solved');
   assert.match(await run('SELECT missing FROM cargo'),/missing/);
   await page.evaluate(()=>localStorage.setItem('dataflotilla.challenges.v1.totals.solution',
     'SELECT port, SUM(crates) FROM cargo GROUP BY port'));
   for(const [id,sql] of Object.entries(answers)) {
     if(id!=='heavy') await select(id);
     if(id==='totals') {
-      assert.equal(await page.textContent('#progress'),'1 of 5 solved');
+      assert.equal(await page.textContent('#progress'),'1 of 9 solved');
       assert.equal(await page.textContent('#solution'),'Previous SQL');
       await page.click('#solution');
       assert.match(await run(),/First difference at stream 1, epoch 4/);
@@ -114,12 +137,40 @@ export async function checkChallenges(page,base,requests,shot) {
       await page.waitForFunction(()=>document.querySelector('#epoch').textContent.endsWith('Epoch 5'));
       assert.match(await page.textContent('#pairs'),/Suva  ·  23/);
       assert.match(await run('SELECT port, SUM(crates) FROM cargo WHERE crates > 0 GROUP BY port'),/First difference/);
-      assert.equal(await page.textContent('#progress'),'1 of 5 solved');
+      assert.equal(await page.textContent('#progress'),'1 of 9 solved');
     }
     if(id==='fees') {
       await page.click('#schema');
       assert.match(await page.textContent('#ddl'),/CREATE TABLE rates/);
       await page.keyboard.press('Escape');
+    }
+    if(id==='rolling') {
+      assert.equal(await page.textContent('#progress'),'5 of 9 solved');
+      assert.match(await run('SELECT id, SUM(crates) OVER (PARTITION BY port ORDER BY id) FROM cargo'),/First difference/);
+    }
+    if(id==='ranking') {
+      assert.match(await run(sql.replace('DENSE_RANK','ROW_NUMBER')),/First difference/);
+    }
+    if(id==='transfer') {
+      assert.match(await run('SELECT DISTINCT a.src, b.dst FROM routes a JOIN routes b ON a.dst=b.src WHERE a.src<>b.dst'),/First difference/);
+    }
+    if(id==='reach') {
+      await page.click('#pause');
+      assert.equal(await page.textContent('#difficulty'),'expert');
+      assert.match(await page.locator('#difficulty').evaluate(el=>getComputedStyle(el,'::before').boxShadow),/11px/);
+      await page.click('#schema');
+      assert.match(await page.textContent('#ddl'),/CREATE TABLE routes/);
+      await page.keyboard.press('Escape');
+      assert.match(await run('SELECT DISTINCT src, dst FROM routes WHERE src <> dst'),/First difference at stream 1, epoch 1/);
+      assert.match(await page.textContent('#pairs'),/Oslo  ·  Nice/);
+      assert.equal(await page.locator('#sources svg path[marker-end]').count(),6);
+      await page.click('#diagram');
+      assert.equal(await page.locator('#sources tbody tr').count(),6);
+      await page.click('#diagram');
+      await page.click('#step');
+      await page.waitForSelector('#sources svg path[marker-end="url(#latest)"]');
+      assert.equal(await page.locator('#sources svg path[marker-end]').count(),7);
+      await shot('cycle');
     }
     assert.match(await run(sql),/Solved · All 512 snapshots matched/);
     assert.equal(await page.locator('#pairs .unequal').count(),0);
@@ -128,23 +179,23 @@ export async function checkChallenges(page,base,requests,shot) {
       const before=await page.textContent('#epoch');
       await page.waitForFunction(old=>document.querySelector('#epoch').textContent!==old,before,{timeout:6000});
       await run('SELECT * FROM cargo');
-      assert.equal(await page.textContent('#progress'),'1 of 5 solved');
+      assert.equal(await page.textContent('#progress'),'1 of 9 solved');
       await page.click('#solution');
       assert.equal(await page.inputValue('#sql'),answers.heavy);
     }
   }
-  assert.equal(await page.textContent('#progress'),'5 of 5 solved');
+  assert.equal(await page.textContent('#progress'),'9 of 9 solved');
   assert.equal(requests.length,count);
   await page.context().setOffline(false);
   await page.fill('#sql','SELECT 1 AS draft');
   await page.reload();
   await ready();
-  assert.equal(await page.textContent('#progress'),'5 of 5 solved');
+  assert.equal(await page.textContent('#progress'),'9 of 9 solved');
   assert.equal(await page.inputValue('#sql'),'');
   await page.click('#draft');
   assert.equal(await page.inputValue('#sql'),'SELECT 1 AS draft');
   await page.click('#solution');
-  assert.equal(await page.inputValue('#sql'),answers.idle);
+  assert.equal(await page.inputValue('#sql'),answers.reach);
   await page.setViewportSize({width:960,height:600});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight &&
     document.documentElement.scrollWidth<=innerWidth));

@@ -1,3 +1,4 @@
+import {diagram} from './network.js';
 import {challenges,sources,totalChecks} from './challenges.js';
 
 const $=id=>document.getElementById(id);
@@ -24,6 +25,7 @@ function unavailable() {
   $('storage').textContent='Browser storage unavailable. Progress lasts until reload.';
 }
 
+let graph=false;
 let task,worker,pending,timer,timeout,activeSql,running,frame,queued;
 const key=kind=>task.id+'.'+kind;
 // Preserve previously saved SQL, but require the new positive-total rule
@@ -40,11 +42,12 @@ function progress() {
     if(done) count++;
     const a=document.createElement('a');
     a.href='#'+t.id;
-    a.title=t.title;
+    a.title=t.title+' · '+t.difficulty;
+    a.classList.add(t.difficulty);
     a.textContent=done?'✓':String(i+1);
-    a.setAttribute('aria-label',`Challenge ${i+1}, ${t.title}${done?', solved':''}`);
+    a.setAttribute('aria-label',`Challenge ${i+1}, ${t.title}, ${t.difficulty}${done?', solved':''}`);
     if(t===task) a.setAttribute('aria-current','step');
-    if(done) a.className='solved';
+    if(done) a.classList.add('solved');
     levels.append(a);
   });
   $('progress').textContent=count+' of '+challenges.length+' solved';
@@ -56,6 +59,7 @@ function controls() {
   const checking=pending?.kind==='check'||!!queued;
   $('run').disabled=checking || pending?.kind==='start' || !editor.value.trim();
   $('run').textContent=checking?'Checking…':'Run & check';
+  $('diagram').disabled=!frame || checking;
   $('pause').disabled=!frame || checking;
   $('step').disabled=!frame || checking;
   $('pause').textContent=running?'Ⅱ Pause':'▶ Play';
@@ -106,6 +110,10 @@ $('next').onclick=()=>{
   const next=challenges.slice(i+1).concat(challenges.slice(0,i)).find(t=>!solved(t));
   if(next) location.hash=next.id;
 };
+$('diagram').onclick=()=>{
+  graph=!graph;
+  renderSource(frame);
+};
 $('pause').onclick=()=>play(!running);
 $('step').onclick=()=>{
   play(false);
@@ -126,7 +134,10 @@ function renderSource(data) {
   const {state,change}=data;
   const tables=$('sources');
   tables.replaceChildren();
-  for(const {name,types} of sources(task)) {
+  tables.classList.toggle('network',graph);
+  $('diagram').textContent=graph?'Rows':'Graph';
+  if(graph) tables.append(diagram(state,change));
+  else for(const {name,types} of sources(task)) {
     const table=document.createElement('table');
     table.createCaption().textContent=name;
     const header=table.createTHead().insertRow();
@@ -238,7 +249,7 @@ function receive({data}) {
     if(request.kind==='start') {
       activeSql=null;
       const changed=read(key('solution')) && !solved(task);
-      notice(changed?'New positive-total rule. Recheck your previous SQL.':'Write a SELECT to check '+totalChecks+' snapshots.');
+      notice(changed?'New positive-total rule. Recheck your previous SQL.':'Write a query to check '+totalChecks+' snapshots.');
       play(true);
     }
     if(request.kind==='check') {
@@ -283,7 +294,12 @@ function choose() {
   }
   pending=frame=activeSql=queued=null;
   play(false);
-  $('number').textContent='0'+(challenges.indexOf(task)+1)+' / '+task.skill;
+  graph=!!task.graph;
+  $('diagram').hidden=!graph;
+  $('source-title').textContent=graph?'Routes':'Live sources';
+  $('number').textContent=String(challenges.indexOf(task)+1).padStart(2,'0')+' / '+task.skill;
+  $('difficulty').className=task.difficulty;
+  $('difficulty').textContent=task.difficulty;
   $('title').textContent=task.title;
   $('task').textContent=task.description;
   $('guidance').textContent=task.hint;

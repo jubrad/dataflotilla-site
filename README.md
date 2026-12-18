@@ -4,15 +4,21 @@
 
 ## Solve a streaming challenge
 
-Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Each challenge opens with an empty editor. Inspect the changing inputs and expected output, open **Schema** for the actual source definitions, then write a SELECT. Use **Run & check** to install your answer as a materialized view. Green ✓ marks matching rows and red × marks differences. The live comparison shows sampled results, progress and a running count of mismatched snapshots. Once all checks finish, the stream returns to the first mismatch for inspection. Use **Step** to advance one write or **Play** to keep watching.
+Start at [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy). Each challenge opens with an empty editor. Inspect the changing inputs and expected output, open **Schema** for the actual source definitions, then write a query starting with `SELECT` or `WITH`. Use **Run & check** to install your answer as a materialized view. Green ✓ marks matching rows and red × marks differences. The live comparison shows sampled results, progress and a running count of mismatched snapshots. Once all checks finish, the stream returns to the first mismatch for inspection. Use **Step** to advance one write or **Play** to keep watching.
 
-| Challenge | Skill |
-| --- | --- |
-| [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy) | Filter shipments at a threshold |
-| [Port totals](https://jubrad.github.io/dataflotilla-site/#totals) | Sum shipments and signed corrections, keeping only positive port totals |
-| [Busy docks](https://jubrad.github.io/dataflotilla-site/#busy) | Filter aggregate results |
-| [Freight fees](https://jubrad.github.io/dataflotilla-site/#fees) | Join two changing sources |
-| [Quiet harbors](https://jubrad.github.io/dataflotilla-site/#idle) | Include ports with no cargo |
+| Difficulty | Challenge | Skill |
+| --- | --- | --- |
+| 🟢 Easy | [Heavy cargo](https://jubrad.github.io/dataflotilla-site/#heavy) | Filter shipments at a threshold |
+| 🟢 Easy | [Port totals](https://jubrad.github.io/dataflotilla-site/#totals) | Sum shipments and signed corrections, keeping only positive port totals |
+| 🟡 Medium | [Busy docks](https://jubrad.github.io/dataflotilla-site/#busy) | Filter aggregate results |
+| 🟡 Medium | [Freight fees](https://jubrad.github.io/dataflotilla-site/#fees) | Join two changing sources |
+| 🟡 Medium | [Quiet harbors](https://jubrad.github.io/dataflotilla-site/#idle) | Include ports with no cargo |
+| 🔴 Hard | [Rolling manifest](https://jubrad.github.io/dataflotilla-site/#rolling) | Maintain a three-shipment window per port, ordered by ID |
+| 🔴 Hard | [Priority unloading](https://jubrad.github.io/dataflotilla-site/#ranking) | Rank shipments by crate count and keep ties at the top two ranks |
+| 🔴 Hard | [One transfer](https://jubrad.github.io/dataflotilla-site/#transfer) | Find two-leg journeys without direct service |
+| 🔴🔴 Expert | [Across the fleet](https://jubrad.github.io/dataflotilla-site/#reach) | Maintain directed reachability through cycles and route deletions |
+
+For the last two challenges, switch between **Graph** and **Rows** to inspect the same live `routes(id, src, dst)` table. Each arrow represents a directed service. Try stepping through the first few changes. A cycle appears, a shortcut opens, and two services run in parallel. Which connections disappear when the last parallel service closes?
 
 The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. The actual rows come from applying signed subscription updates emitted by the Wasm engine. Each sequence has an initial snapshot and 255 writes, for **512 snapshots** in all. Both streams must match at every step. The fixtures include exact thresholds, empty tables, rate changes for join tasks and zero or negative corrections for Port totals. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
 
@@ -90,7 +96,7 @@ npm test
 DEMO_URL=https://jubrad.github.io/dataflotilla-site/ npm test
 ```
 
-The checks exercise the real Wasm artifact, including all five challenges, saved progress, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
+The checks exercise the real Wasm artifact, including all nine challenges, saved progress, a fresh database, all eight guide steps, failed writes, offline updates, concurrent order and view changes, signed changes, aggregates and a mobile viewport. GitHub Actions tests pushes and pull requests. Successful builds of main deploy to GitHub Pages.
 
 ## Refresh the engine
 

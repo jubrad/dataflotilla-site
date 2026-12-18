@@ -8,28 +8,28 @@ function totals({cargo}) {
 
 export const challenges = [
   {
-    id:'heavy', title:'Heavy cargo', skill:'Filter',
+    id:'heavy', difficulty:'easy', title:'Heavy cargo', skill:'Filter',
     description:'The dock needs a crane for shipments of 10 crates or more. Return the ID, port and crate count of every shipment needing a crane.',
     columns:['id','port','crates'],
     hint:'Add a WHERE clause. Include shipments with exactly 10 crates.',
     expected:({cargo})=>cargo.filter(row=>row[2]>=10),
   },
   {
-    id:'totals', title:'Port totals', skill:'Aggregate',
+    id:'totals', difficulty:'easy', title:'Port totals', skill:'Aggregate',
     description:'Return one row per port with a positive net crate total. Include negative corrections in the sum. Omit ports at zero or below.',
     columns:['port','total'],
     hint:'Group by port first. Use HAVING to filter the sum after all corrections are included.',
     expected:s=>totals(s).filter(([,n])=>n>0),
   },
   {
-    id:'busy', title:'Busy docks', skill:'Filter groups',
+    id:'busy', difficulty:'medium', title:'Busy docks', skill:'Filter groups',
     description:'Flag ports with at least 20 crates in total. Return one row per qualifying port, with its total crate count.',
     columns:['port','total'],
     hint:'HAVING filters groups after SUM has been computed. Include the boundary value.',
     expected:s=>totals(s).filter(([,n])=>n>=20),
   },
   {
-    id:'fees', title:'Freight fees', skill:'Join', rates:true,
+    id:'fees', difficulty:'medium', title:'Freight fees', skill:'Join', rates:true,
     description:'Each port sets a fee per crate. Show the ID and full fee for every shipment. Existing bills must update when a port changes its rate.',
     columns:['id','bill'],
     hint:'Join cargo and rates on port. Multiply each shipment’s crates by its port’s fee.',
@@ -39,13 +39,69 @@ export const challenges = [
     },
   },
   {
-    id:'idle', title:'Quiet harbors', skill:'Outer join', rates:true,
+    id:'idle', difficulty:'medium', title:'Quiet harbors', skill:'Outer join', rates:true,
     description:'Show every port listed in rates, including empty ports. Count shipments per port. An empty port must have a count of zero.',
     columns:['port','shipments'],
     hint:'Start from rates. LEFT JOIN cargo and count a column such as cargo.id that is null when no shipment matches.',
     expected:({cargo,rates})=>rates.map(([p])=>[p,cargo.filter(row=>row[1]===p).length]),
   },
+  {
+    id:'rolling', difficulty:'hard', title:'Rolling manifest', skill:'Window frame',
+    description:'Within each port, order shipments by ID. For every ID, sum its crates and the two preceding shipments there. Use fewer rows at the start of a port.',
+    columns:['id','rolling_total'],
+    hint:'Partition by port, order by id and use a ROWS frame. Gaps in the IDs do not count as shipments.',
+    expected:({cargo})=>cargo.map(([id,port])=>[id,cargo
+      .filter(([other,p])=>p===port && other<=id)
+      .sort(([a],[b])=>b-a).slice(0,3).reduce((sum,[,,n])=>sum+n,0)]),
+  },
+  {
+    id:'ranking', difficulty:'hard', title:'Priority unloading', skill:'Window rank',
+    description:'At each port, unload shipments with either of the two largest distinct crate counts. Return every qualifying ID and its rank, starting at 1. Keep all ties.',
+    columns:['id','place'],
+    hint:'Rank inside a subquery using DENSE_RANK. Partition by port and let equal crate counts share a rank before filtering.',
+    expected:({cargo})=>cargo.map(([id,port,n])=>[id,1+new Set(cargo
+      .filter(([,p,m])=>p===port && m>n).map(([,,m])=>m)).size])
+      .filter(([,rank])=>rank<=2),
+  },
+  {
+    id:'transfer', difficulty:'hard', title:'One transfer', skill:'Self join',
+    graph:true, columns:['src','dst'],
+    description:'Find ordered pairs of different ports connected by exactly two directed legs but no direct service. Return each pair once, even if several transfers work.',
+    hint:'Join two copies of routes at the transfer port. Exclude pairs with a direct route using a third copy and a left join.',
+    expected:({routes})=>connections(routes,false),
+  },
+  {
+    id:'reach', difficulty:'expert', title:'Across the fleet', skill:'Recursion',
+    graph:true, columns:['src','dst'],
+    description:'Return every ordered pair of different ports connected by any number of directed legs. Count each pair once. Routes can disappear, overlap or form cycles.',
+    hint:'Use WITH RECURSIVE to grow a set of pairs from direct routes. UNION removes duplicates so a cycle stops producing new pairs. Exclude self-pairs in the final SELECT.',
+    expected:({routes})=>connections(routes,true),
+  },
 ];
+
+// Compute reference distances independently with breadth-first search. A
+// two-leg connection without direct service has shortest distance exactly 2.
+function connections(routes,all) {
+  const outgoing=new Map();
+  for(const [,src,dst] of routes) {
+    if(!outgoing.has(src)) outgoing.set(src,new Set());
+    outgoing.get(src).add(dst);
+  }
+  const pairs=[];
+  for(const src of outgoing.keys()) {
+    const seen=new Set([src]);
+    const queue=[[src,0]];
+    for(const [port,hops] of queue) {
+      for(const dst of outgoing.get(port)??[]) {
+        if(seen.has(dst)) continue;
+        seen.add(dst);
+        if(all || hops+1===2) pairs.push([src,dst]);
+        queue.push([dst,hops+1]);
+      }
+    }
+  }
+  return pairs;
+}
 
 export const writesPerStream=255;
 export const totalChecks=2*(writesPerStream+1);
@@ -60,7 +116,38 @@ function randomFor(seed) {
 
 // One change per step. Both routes end where they began, so the live
 // stream can continue indefinitely without reinstalling the view.
+function network(variant) {
+  const ports=variant?['Kobe','Dakar','Riga','York','Hull','Bari','Split']:
+    ['Oslo','Lima','Suva','Perth','Dover','Cork','Nice'];
+  const base=variant?100:0;
+  const chain=ports.slice(1).map((dst,i)=>[base+i+1,ports[i],dst]);
+  const edge=(id,i,j)=>['routes',base+id,[ports[i],ports[j]]];
+  const drop=id=>['routes',base+id,null];
+  // A six-leg chain, then a cycle, a shortcut and two parallel services.
+  // Remove one copy and then the last. Disconnect the bridge and restore it.
+  const events=[edge(7,3,0),edge(8,0,2),edge(9,0,1),drop(1),drop(9),
+    edge(1,0,1),drop(8),drop(4),edge(4,3,4),edge(7,2,2),drop(7)];
+  const rand=randomFor(0x3ac5+variant);
+  const active=new Set([1,2,3,4,5,6]);
+  // Reserve two writes per optional edge and one per original edge to
+  // restore the starting graph. No delete ever targets a missing service.
+  while(events.length<writesPerStream-14) {
+    const id=1+rand(10);
+    if(active.has(id) && rand(4)===0) {
+      events.push(drop(id));
+      active.delete(id);
+    } else {
+      events.push(edge(id,rand(ports.length),rand(ports.length)));
+      active.add(id);
+    }
+  }
+  for(let id=7;id<=10;id++) events.push(edge(id,6,0),drop(id));
+  for(const [id,src,dst] of chain) events.push(['routes',id,[src,dst]]);
+  return {initial:{ports,routes:chain},events};
+}
+
 export function route(task,variant=0) {
+  if(task.graph) return network(variant);
   const [a,b,c]=variant?['Kobe','Dakar','Riga']:['Oslo','Lima','Suva'];
   const [x,y,z]=variant?[7,13,10]:[12,5,9];
   const id=variant?11:1;
@@ -82,6 +169,11 @@ export function route(task,variant=0) {
     ['cargo',id+1,[a,y]],
   ].filter(([table])=>task.rates || table==='cargo');
   const set=(offset,port,n)=>['cargo',id+offset,[port,n]];
+  if(task.id==='rolling'||task.id==='ranking') {
+    // Non-contiguous IDs, ties at both ranks and a late lower-ID correction.
+    events.push(set(4,a,x),set(6,a,5),set(7,a,1),set(0,a,3),set(1,b,5),
+      ['cargo',id+4,null],['cargo',id+6,null],['cargo',id+7,null]);
+  }
   if(task.id==='totals') {
     // A zero-only port, cancellation, net deficit, then a positive balance.
     // Filtering individual inputs before aggregation gives the wrong answer.
@@ -122,12 +214,13 @@ const literal=v=>typeof v==='number'?String(v):"'"+v.replaceAll("'","''")+"'";
 const tuple=row=>'('+row.map(literal).join(', ')+')';
 // Use one schema for the source definitions, displayed types and writes.
 const schemas={
+  routes:{id:'BIGINT PRIMARY KEY',src:'TEXT NOT NULL',dst:'TEXT NOT NULL'},
   cargo:{id:'BIGINT PRIMARY KEY',port:'TEXT NOT NULL',crates:'BIGINT NOT NULL'},
   rates:{port:'TEXT PRIMARY KEY',fee:'BIGINT NOT NULL'},
 };
 const fields=Object.fromEntries(Object.entries(schemas).map(([name,cols])=>[name,Object.keys(cols)]));
 export function sources(task) {
-  return (task.rates?['cargo','rates']:['cargo']).map(name=>{
+  return (task.graph?['routes']:task.rates?['cargo','rates']:['cargo']).map(name=>{
     const columns=fields[name].map(field=>field+' '+schemas[name][field]);
     return {name,types:schemas[name],ddl:'CREATE TABLE '+name+' (\n  '+columns.join(',\n  ')+'\n)'};
   });

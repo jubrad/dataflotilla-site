@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Solve five live SQL challenges in your browser. Create materialized views and compare their results as shipments and prices change.">
+<meta name="description" content="Solve nine live SQL challenges in your browser. Create materialized views and compare their results as shipments, prices and shipping routes change.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
 <title>Dataflotilla · Streaming challenges</title>
 <link rel="icon" href="./mark.svg">
@@ -19,11 +19,11 @@
 <main class="wrap">
 <section class="intro">
 <div><p class="eyebrow">Learn live SQL &nbsp; / &nbsp; In your browser</p><h1>Streaming challenges</h1></div>
-<div class="journey"><span id="progress">0 of 5 solved</span><nav id="levels" aria-label="Challenges"></nav></div>
+<div class="journey"><span id="progress">0 of 9 solved</span><nav id="levels" aria-label="Challenges"></nav></div>
 </section>
 <div class="arena">
 <section class="card brief">
-<div class="heading"><span id="number"></span><button id="hint">Hint</button></div>
+<div class="heading"><div class="level"><span id="number"></span><span id="difficulty"></span></div><button id="hint">Hint</button></div>
 <div class="story"><h2 id="title"></h2><p id="task"></p><p id="guidance" hidden></p></div>
 <div id="goal"></div>
 </section>
@@ -39,7 +39,8 @@
 </div>
 </section>
 <section class="card inputs">
-<div class="heading"><h2>Live sources</h2><div class="tools">
+<div class="heading"><h2 id="source-title">Live sources</h2><div class="tools">
+<button id="diagram" hidden>Rows</button>
 <button id="pause" disabled>Pause</button><button id="step" disabled>Step →</button></div></div>
 <div id="sources" class="scroll"></div>
 <div id="mutation">Starting stream…</div>
@@ -69,9 +70,10 @@
 <dialog id="directions" aria-labelledby="help-title">
 <form method="dialog"><button aria-label="Close help">×</button></form>
 <h2 id="help-title">How it works</h2>
+<p class="key"><span class="easy">Easy</span><span class="medium">Medium</span><span class="hard">Hard</span><span class="expert">Expert</span></p>
 <ol>
 <li><strong>Read the task.</strong> Watch the source tables change. Pause the stream to inspect a row, or step forward one change at a time.</li>
-<li><strong>Write a SELECT.</strong> Use Schema to inspect the source tables, then write a query that returns the requested columns in order. Row order and column names can differ. Values, types and duplicate counts matter.</li>
+<li><strong>Write a SELECT or WITH query.</strong> Use Schema to inspect the source tables, then write a query that returns the requested columns in order. Row order and column names can differ. For recursive queries, use UNION to deduplicate paths on each round. Values, types and duplicate counts matter.</li>
 <li><strong>Run &amp; check.</strong> Dataflotilla installs your materialized view in WebAssembly. Watch the comparison as it checks 512 snapshots across two streams. It checks every write and samples the display for speed. Afterward, it returns to the first difference so you can inspect it and step forward.</li>
 <li><strong>Keep exploring.</strong> Green ✓ means a match. Red × marks a missing, extra or incorrect row. A matching snapshot alone doesn’t solve the challenge. The editor opens blank. Load a saved draft or your last passing query with <strong>Draft</strong> or <strong>My solution</strong>.</li>
 </ol>
