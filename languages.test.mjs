@@ -104,6 +104,8 @@ export async function checkLanguageSwitch(page,base,shot) {
   };
   await page.goto(new URL('?lang=ddir#heavy',base).href);
   await ready();
+  const solvedTabs=()=>page.locator('#languages .solved').evaluateAll(buttons=>buttons.map(b=>b.dataset.lang));
+  const heavy=page.locator('#levels a[href="#heavy"]');
   const sqlProgress=await page.evaluate(()=>localStorage.getItem('dataflotilla.challenges.v1.heavy.solution'));
   await page.context().setOffline(true);
   await page.click('#schema');
@@ -114,6 +116,11 @@ export async function checkLanguageSwitch(page,base,shot) {
   await page.click('#step');
   await page.waitForFunction(()=>document.querySelector('#epoch').textContent.endsWith('Epoch 4'));
   assert.match(await run(ddir.heavy),/Solved/);
+  if(sqlProgress) {
+    assert.deepEqual(await solvedTabs(),['sql','ddir']);
+    assert.match(await heavy.getAttribute('title'),/Solved in SQL, DDIR/);
+  }
+  assert.equal(await heavy.textContent(),'✓');
   await shot('ddir');
   await page.click('#code .cm-content');
   await page.keyboard.press('ControlOrMeta+a');
@@ -123,12 +130,24 @@ export async function checkLanguageSwitch(page,base,shot) {
     assert.equal(await page.textContent('#progress'),'0 of 9 solved');
     assert.equal(await page.textContent('.cm-content'),'');
     assert.match(await run(lang==='python'?'cargo.filter(col("crates") > 10)':'cargo.filter(col("crates").gt(10))'),/First difference/);
+    assert.equal(await heavy.textContent(),'1');
+    assert.equal(await page.textContent('#progress-language'),lang==='python'?'Python':'Rust');
     assert.match(await run(answers.heavy),/Solved/);
+    const complete=!!sqlProgress && lang==='rust';
+    assert.equal(await heavy.textContent(),complete?'★':'✓');
+    if(complete) {
+      assert.deepEqual(await solvedTabs(),['sql','ddir','rust','python']);
+      assert.match(await heavy.getAttribute('aria-label'),/Solved in all languages/);
+    }
     await page.click('#levels a[href="#reach"]');
+    await page.waitForSelector('#levels a[href="#reach"][aria-current]');
     await ready();
+    assert.ok(!(await solvedTabs()).includes(lang));
     assert.match(await run(answers.reach),/Solved/);
+    assert.equal(await page.textContent('#levels [aria-current]'),'✓');
     await shot(lang+'-reach');
     await page.click('#levels a[href="#heavy"]');
+    await page.waitForSelector('#levels a[href="#heavy"][aria-current]');
     await ready();
   }
   await choose('ddir');
@@ -149,4 +168,10 @@ export async function checkLanguageSwitch(page,base,shot) {
     assert.equal(await page.inputValue('#sql'),sqlProgress);
   }
   await page.context().setOffline(false);
+  if(sqlProgress) {
+    await page.reload();
+    await ready();
+    assert.equal(await heavy.textContent(),'★');
+    assert.deepEqual(await solvedTabs(),['sql','ddir','rust','python']);
+  }
 }

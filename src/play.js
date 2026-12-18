@@ -33,31 +33,46 @@ const requested=new URLSearchParams(location.search).get('lang')??read('language
 let language=Object.hasOwn(languages,requested)?requested:'sql';
 const code=createEditor($('code'),edit,()=>$('run').click());
 const text=()=>language==='sql'?editor.value:code.text();
-const prefix=t=>t.id+'.'+(language==='sql'?'':language+'.');
+const prefix=(t,lang=language)=>t.id+'.'+(lang==='sql'?'':lang+'.');
 let task,worker,pending,timer,timeout,activeCode,running,frame,queued;
 const key=kind=>prefix(task)+kind;
 // Preserve previously saved SQL, but require the new positive-total rule
 // before crediting a solution that passed the old Port totals challenge.
-function solved(t) {
-  return !!read(prefix(t)+'solution') && (language!=='sql' || t.id!=='totals' || read('totals.positive')==='yes');
+function solved(t,lang=language) {
+  return !!read(prefix(t,lang)+'solution') && (lang!=='sql' || t.id!=='totals' || read('totals.positive')==='yes');
 }
 function progress() {
+  const options=Object.keys(languages);
   let count=0;
   const levels=$('levels');
   levels.replaceChildren();
   challenges.forEach((t,i)=>{
-    const done=solved(t);
+    const passed=options.filter(lang=>solved(t,lang));
+    const done=passed.includes(language);
+    const complete=passed.length===options.length;
+    const summary=complete?'Solved in all languages':passed.length?
+      'Solved in '+passed.map(lang=>languages[lang]).join(', '):'';
+    if(t===task) {
+      for(const button of $('languages').children) {
+        const lang=button.dataset.lang;
+        const checked=passed.includes(lang);
+        button.classList.toggle('solved',checked);
+        button.setAttribute('aria-label',languages[lang]+(checked?', solved':', unsolved'));
+      }
+    }
     if(done) count++;
     const a=document.createElement('a');
     a.href='#'+t.id;
-    a.title=t.title+' · '+t.difficulty;
+    a.title=[t.title,t.difficulty,summary].filter(Boolean).join(' · ');
     a.classList.add(t.difficulty);
-    a.textContent=done?'✓':String(i+1);
-    a.setAttribute('aria-label',`Challenge ${i+1}, ${t.title}, ${t.difficulty}${done?', solved':''}`);
+    a.textContent=complete?'★':done?'✓':String(i+1);
+    if(complete) a.classList.add('complete');
+    a.setAttribute('aria-label',`Challenge ${i+1}, ${t.title}, ${t.difficulty}${summary?', '+summary:''}`);
     if(t===task) a.setAttribute('aria-current','step');
     if(done) a.classList.add('solved');
     levels.append(a);
   });
+  $('progress-language').textContent=languages[language];
   $('progress').textContent=count+' of '+challenges.length+' solved';
   $('solution').hidden=!read(key('solution'));
   $('solution').textContent=solved(task)?'My solution':'Previous SQL';

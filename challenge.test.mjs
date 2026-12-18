@@ -129,6 +129,8 @@ export async function checkChallenges(page,base,requests,shot) {
     if(id==='totals') {
       assert.equal(await page.textContent('#progress'),'1 of 9 solved');
       assert.equal(await page.textContent('#solution'),'Previous SQL');
+      assert.equal(await page.locator('#languages .solved').count(),0);
+      assert.equal(await page.textContent('#levels [aria-current]'),'2');
       await page.click('#solution');
       assert.match(await run(),/First difference at stream 1, epoch 4/);
       assert.match(await page.textContent('#pairs'),/Suva  ·  0/);

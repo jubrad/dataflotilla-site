@@ -64,6 +64,8 @@ For the last two challenges, switch between **Graph** and **Rows** to inspect th
 
 The [checker](src/challenges.js) generates two deterministic sequences of inserts, updates and deletions. It computes the expected rows independently in JavaScript. For SQL, it consumes signed updates from the materialized view subscription. For the other languages, it installs a graph once per sequence and feeds it the same signed changes. It compares the resulting snapshot after each write. Each sequence has an initial snapshot and 255 writes, for **512 snapshots** in all. Both streams must match at every step. The fixtures include exact thresholds, empty tables, rate changes for join tasks and zero or negative corrections for Port totals. Comparison ignores ordering and aliases, and checks column positions, value types and multiplicities. These exercises cover the supplied scenarios. They cannot prove equivalence for arbitrary inputs.
 
+Checkmarks on the language buttons show which languages you’ve solved the current challenge in. The challenge row tracks the selected language. Earn a green ★ by solving a challenge in all four languages. Hover over a challenge to see its solved languages.
+
 The browser remembers the last challenge and language. It saves drafts, passing solutions and progress separately per language in local storage. Use **Draft** or **My solution** to load saved code. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored code runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
 
 ## Start with an empty database
