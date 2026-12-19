@@ -40,9 +40,9 @@ export function reference(task,lang) {
     '\n  | filter((('+columns+'), _) -> (id, 1) gt);\n\nA single collection expression also works.\nThe checker reads key fields, then value fields.\nUse answer or result for multiple exports.\n\nGroup with reduce((key, vals) -> expression).\nEach item in vals is a (value, weight) pair.\nFor feedback, use a scope with set and distinct.';
   const rs=lang==='rust';
   return tables.map(([name,cols])=>name+'('+cols.map(c=>c.name+' '+c.ty).join(', ')+')').join('\n')+
-    '\n\nWrite one DD Toolkit expression.\nExample · double IDs above 1\n'+(rs?
-    source+'.filter(col("id").gt(1))\n    .select([("twice", col("id") * 2)])\n\nComparisons   .gt .ge .lt .le .equals .ne\nGroup         .group_by(col("key"))':
-    '('+source+'.filter(col("id") > 1)\n       .select(twice=col("id") * 2))\n\nComparisons   > >= < <= == !=\nGroup         .group_by("key")')+
+    '\n\nName expressions or queries, then finish with a query.\nExample · double IDs above 1\n'+(rs?
+    'let doubled = col("id") * 2;\n'+source+'.filter(col("id").gt(1))\n    .select([("twice", doubled)])\n\nComparisons   .gt .ge .lt .le .equals .ne\nGroup         .group_by(col("key"))':
+    'doubled = col("id") * 2\n'+source+'.filter(col("id") > 1)\n    .select(twice=doubled)\n\nThe editor continues lines that start with a dot.\nComparisons   > >= < <= == !=\nGroup         .group_by("key")')+
     '\nAggregate     .sum() .count() .min() .max()\n\nAfter grouping, select keys and aggregates.\nFilter the selected columns by their new names.\n\n.join(other, "left_key", "right_key")\n.left_join(other, "left_key", "right_key")\nDuplicate names on the right gain a right_ prefix.\n\n.rolling_sum("value", "group", "order", size, "alias")\n.dense_rank("group", "order", "desc", "alias")\nBoth append a column. Rank accepts "asc" or "desc".\n\n.distinct()   .difference(other)\n'+(rs?'.iterate(|pairs| expression)':'.iterate(lambda pairs: expression)')+
     '\nRepeat the set union of the seed and expression\nuntil stable. Use one reference to pairs and return\nthe same column types as the seed.';
 }

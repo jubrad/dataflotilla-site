@@ -288,7 +288,9 @@ function receive({data}) {
       activeCode=null;
       const changed=read(key('solution')) && !solved(task);
       const prompt={sql:'Write a query',ddir:'Use a source directly or export "answer"',rust:'Write a DD Toolkit expression',python:'Write a DD Toolkit expression'};
-      notice(changed?'New positive-total rule. Recheck your previous SQL.':prompt[language]+' to check '+totalChecks+' snapshots.');
+      notice(changed?'New positive-total rule. Recheck your previous SQL.':
+        text().trim()?'Draft restored. Run & check to compare '+totalChecks+' snapshots.':
+        prompt[language]+' to check '+totalChecks+' snapshots.');
       play(true);
     }
     if(request.kind==='check') {
@@ -355,7 +357,7 @@ function choose(force=false) {
   $('schema').textContent=sql?'Schema':'Schema & syntax';
   $('ddl').textContent=sql?sources(task).map(s=>s.ddl+';').join('\n\n'):reference(task,language);
   $('returns').textContent='Return in order — '+returns(task).map(c=>c.name+' '+c.ty).join(', ')+'.';
-  loadText('');
+  loadText(read(key('draft'))??'');
   notice('Opening the engine…');
   progress();
   send({kind:'start',id:task.id});

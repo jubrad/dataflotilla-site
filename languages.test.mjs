@@ -1,12 +1,15 @@
 // Test fixtures only. The static build never bundles answers.
 import assert from 'node:assert/strict';
 import {challenges,check} from './src/challenges.js';
+import {request} from './src/languages.js';
 import {challengeRequest} from './src/challenge-languages.js';
 export const python={
   heavy:'cargo.filter(col("crates") >= 10)',
   totals:'cargo.group_by("port").select("port", total=col("crates").sum()).filter(col("total") > 0)',
   busy:'cargo.group_by("port").select("port", total=col("crates").sum()).filter(col("total") >= 20)',
-  fees:'cargo.join(rates,"port","port").select("id",bill=col("fee") * col("crates"))',
+  fees:`bill = col("fee") * col("crates")
+cargo.join(rates,"port","port")
+     .select("id",bill=bill)`,
   idle:'rates.left_join(cargo,"port","port").group_by("port").select("port",shipments=col("id").count())',
   rolling:'cargo.rolling_sum("crates","port","id",3,"total").select("id","total")',
   ranking:'cargo.dense_rank("port","crates","desc","place").filter(col("place") <= 2).select("id","place")',
@@ -17,7 +20,9 @@ export const rust={
   heavy:'cargo.filter(col("crates").ge(10))',
   totals:'cargo.group_by(col("port")).select([("port",col("port")),("total",col("crates").sum())]).filter(col("total").gt(0))',
   busy:'cargo.group_by(col("port")).select([("port",col("port")),("total",col("crates").sum())]).filter(col("total").ge(20))',
-  fees:'cargo.join(rates,"port","port").select([("id",col("id")),("bill",col("fee") * col("crates"))])',
+  fees:`let bill = col("fee") * col("crates");
+let joined = cargo.join(rates,"port","port");
+joined.select([("id",col("id")),("bill",bill)])`,
   idle:'rates.left_join(cargo,"port","port").group_by(col("port")).select([("port",col("port")),("shipments",col("id").count())])',
   rolling:'cargo.rolling_sum("crates","port","id",3,"total").select([("id",col("id")),("total",col("total"))])',
   ranking:'cargo.dense_rank("port","crates","desc","place").filter(col("place").le(2)).select([("id",col("id")),("place",col("place"))])',
@@ -69,6 +74,25 @@ let b = rates | map(((p,f),_) -> (p,f));
 output "answer" = a | join(b) | map((_,((id,n),f)) -> (id,(n,f) mul));`,
 };
 export async function verifyFlows(open) {
+  const sales=[{name:'product',ty:'Text'},{name:'units',ty:'Int'},{name:'price',ty:'Int'}];
+  const lineTotals=request('rust',`fn line_totals(sales: Query) -> Query {
+    let total = col("units") * col("price");
+    sales
+        .filter(col("units").gt(0))
+        .select([("product", col("product")), ("total", total)])
+}`,{sales});
+  assert.deepEqual(lineTotals,request('python',`def line_totals(sales: Query) -> Query:
+    total = col("units") * col("price")
+    positive = sales.filter(col("units") > 0)
+    return positive
+        .select("product", total=total)`,{sales}));
+  const db=await open();
+  db.installFlow(lineTotals);
+  const tea={values:['tea',2,4],diff:1};
+  const result={values:['tea',8],diff:1};
+  assert.deepEqual(db.advanceFlow({sales:[tea,{values:['coffee',0,3],diff:1}]}).result,[result]);
+  assert.deepEqual(db.advanceFlow({sales:[{...tea,diff:-1}]}).result,[]);
+  db.close();
   for(const task of challenges) {
     const compile=(lang,source)=>challengeRequest(task,lang,source);
     const py=compile('python',python[task.id]);
@@ -132,7 +156,9 @@ export async function checkLanguageSwitch(page,base,shot) {
     assert.match(await run(lang==='python'?'cargo.filter(col("crates") > 10)':'cargo.filter(col("crates").gt(10))'),/First difference/);
     assert.equal(await heavy.textContent(),'1');
     assert.equal(await page.textContent('#progress-language'),lang==='python'?'Python':'Rust');
-    assert.match(await run(answers.heavy),/Solved/);
+    const heavyCode=lang==='rust'?'let limit = 10;\ncargo.filter(col("crates").ge(limit))':
+      'limit = 10\ncargo\n    .filter(col("crates") >= limit)';
+    assert.match(await run(heavyCode),/Solved/);
     const complete=!!sqlProgress && lang==='rust';
     assert.equal(await heavy.textContent(),complete?'★':'✓');
     if(complete) {
@@ -149,13 +175,17 @@ export async function checkLanguageSwitch(page,base,shot) {
     await page.click('#levels a[href="#heavy"]');
     await page.waitForSelector('#levels a[href="#heavy"][aria-current]');
     await ready();
+    assert.equal(await page.locator('#code .cm-line').allTextContents().then(lines=>lines.join('\n')),heavyCode);
+    assert.match(await page.textContent('#notice'),/Draft restored/);
   }
   await choose('ddir');
   assert.equal(await page.textContent('#progress'),'1 of 9 solved');
-  await page.click('#draft');
   assert.equal(await page.textContent('.cm-content'),'cargo -- draft');
+  assert.ok(await page.isHidden('#draft'));
   await page.click('#solution');
   assert.equal(await page.textContent('.cm-content'),ddir.heavy);
+  await page.click('#draft');
+  assert.equal(await page.textContent('.cm-content'),'cargo -- draft');
   await page.setViewportSize({width:960,height:600});
   await shot('compact-ddir');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth));

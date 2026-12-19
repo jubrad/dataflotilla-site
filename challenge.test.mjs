@@ -193,11 +193,13 @@ export async function checkChallenges(page,base,requests,shot) {
   await page.reload();
   await ready();
   assert.equal(await page.textContent('#progress'),'9 of 9 solved');
-  assert.equal(await page.inputValue('#sql'),'');
-  await page.click('#draft');
   assert.equal(await page.inputValue('#sql'),'SELECT 1 AS draft');
+  assert.equal(await page.textContent('#actual'),'Awaiting SQL');
+  assert.ok(await page.isHidden('#draft'));
   await page.click('#solution');
   assert.equal(await page.inputValue('#sql'),answers.reach);
+  await page.click('#draft');
+  assert.equal(await page.inputValue('#sql'),'SELECT 1 AS draft');
   await page.setViewportSize({width:960,height:600});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight &&
     document.documentElement.scrollWidth<=innerWidth));

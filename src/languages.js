@@ -23,11 +23,12 @@ output "bulk" = orders
   | filter(((id, units, price), _) -> (units, 2) gt);`],
   ],
   rust:[
-    ['Line totals',`orders
+    ['Line totals',`let total = col("units") * col("price");
+orders
     .filter(col("units").gt(1))
     .select([
         ("id", col("id")),
-        ("total", col("units") * col("price")),
+        ("total", total),
     ])`],
     ['Group by price',`orders
     .group_by(col("price"))
@@ -37,14 +38,11 @@ output "bulk" = orders
     ])`],
   ],
   python:[
-    ['Line totals',`(
-    orders.filter(col("units") > 1)
-    .select("id", total=col("units") * col("price"))
-)`],
-    ['Group by price',`(
-    orders.group_by("price")
-    .select("price", sold=col("units").sum())
-)`],
+    ['Line totals',`total = col("units") * col("price")
+orders.filter(col("units") > 1)
+      .select("id", total=total)`],
+    ['Group by price',`orders.group_by("price")
+      .select("price", sold=col("units").sum())`],
   ],
   sql:[
     ['Line totals',`SELECT id, units * price AS total
@@ -77,7 +75,10 @@ function children(n) {
 
 export function builder(language,source,inputs=schemas) {
   const rs=language==='rust';
-  const text=rs?'fn build() {\n'+source+'\n}':source;
+  // Treat a leading dot as an explicit Python line continuation in the editor.
+  // Preserve line numbers, including in already-parenthesized expressions.
+  const text=rs?'fn build() {\n'+source+'\n}':
+    source.replace(/([\w)])[ \t]*(?:#[^\n]*)?\r?\n(?=[ \t]*\.[a-zA-Z_])/g,'$1\\\n');
   const tree=(rs?rust:python).parse(text);
   const raw=n=>text.slice(n.from,n.to);
   function fail(n,msg) {
@@ -101,7 +102,20 @@ export function builder(language,source,inputs=schemas) {
     const [base,method]=children(callee);
     return [base,raw(method),children(args)];
   }
+  const locals=new Map();
+  // Bindings share subtrees here, but the Wasm request serializes each use.
+  // Bound the expanded size before lowering a repeatedly doubled expression.
+  let size=0;
+  function lookup(n,kind) {
+    const binding=locals.get(raw(n));
+    size+=binding?.size??1;
+    if(size>16384) fail(n,'Expanded query is too large. Simplify repeated expressions.');
+    if(binding && binding.kind!==kind) fail(n,'Expected a '+kind+' here.');
+    return binding?.value;
+  }
   function expr(n) {
+    const local=lookup(n,'column expression');
+    if(local) return local;
     if(n.name==='ParenthesizedExpression') return expr(one(n));
     if(/^-?\d+$/.test(raw(n)) && Number.isSafeInteger(Number(raw(n)))) return {literal:Number(raw(n))};
     if(n.name==='BinaryExpression') {
@@ -122,6 +136,8 @@ export function builder(language,source,inputs=schemas) {
     fail(n,'Use col("name"), integer arithmetic, comparisons or .sum().');
   }
   function query(n,scope=inputs) {
+    const local=lookup(n,'query');
+    if(local) return {...local,steps:local.steps.slice()};
     if(n.name==='ParenthesizedExpression') return query(one(n),scope);
     if(Object.hasOwn(scope,raw(n))) return {input:raw(n),steps:[]};
     if(n.name!=='CallExpression') fail(n,'Start with '+Object.keys(scope).join(' or ')+'.');
@@ -150,7 +166,7 @@ export function builder(language,source,inputs=schemas) {
       if(fn.name!==(rs?'ClosureExpression':'LambdaExpression')) fail(fn,'Pass a single-argument function to .iterate().');
       const param=fn.getChild('ParamList');
       const variable=raw(param).replace(/^\||\|$/g,'').trim();
-      if(!/^[a-zA-Z_]\w*$/.test(variable)||Object.hasOwn(scope,variable)) fail(fn,'Choose one new name for the recursive input.');
+      if(!/^[a-zA-Z_]\w*$/.test(variable)||Object.hasOwn(scope,variable)||locals.has(variable)) fail(fn,'Choose one new name for the recursive input.');
       step.push(variable,query(fn.lastChild,{...scope,[variable]:true}));
     } else if(method==='select'&&rs&&args.length===1&&args[0].name==='ArrayExpression') {
       for(const tuple of children(args[0])) {
@@ -172,10 +188,68 @@ export function builder(language,source,inputs=schemas) {
     q.steps.push(step);
     return q;
   }
-  const top=one(tree.topNode);
-  const statement=rs?one(top.getChild('Block')):top;
-  if(statement.name!=='ExpressionStatement') fail(statement,'Write a DD Toolkit query expression.');
-  return compileBuilder(query(one(statement)),inputs);
+  // A chain starting at an input or a saved query is a relation. Everything
+  // else must pass the scalar expression parser, even unused assignments.
+  function isQuery(n) {
+    if(n.name==='ParenthesizedExpression') return isQuery(one(n));
+    if(n.name==='CallExpression') {
+      const callee=n.firstChild;
+      return ['FieldExpression','MemberExpression'].includes(callee.name)&&isQuery(callee.firstChild);
+    }
+    return Object.hasOwn(inputs,raw(n)) || locals.get(raw(n))?.kind==='query';
+  }
+  function assign(statement) {
+    const parts=children(statement);
+    if(rs) parts.shift(); // let
+    const [id,op,rhs]=parts;
+    if(statement.name!==(rs?'LetDeclaration':'AssignStatement') || parts.length!==3 ||
+      id.name!==(rs?'BoundIdentifier':'VariableName') || raw(op)!=='=')
+      fail(statement,rs?'Use let name = expression; before the query.':'Use name = expression before the query.');
+    const key=raw(id);
+    if(key==='col'||Object.hasOwn(inputs,key)||locals.has(key)) fail(id,'Choose a new local name instead of '+key+'.');
+    const before=size,relation=isQuery(rhs);
+    const value=relation?query(rhs):expr(rhs);
+    locals.set(key,{kind:relation?'query':'column expression',value,size:size-before});
+  }
+  const body=rs?one(tree.topNode).getChild('Block'):tree.topNode;
+  let statements=children(body);
+  // Accept a single named query as the entry point. Its parameters are
+  // supplied builders, matched by source name, never executable callbacks.
+  const fn=statements[0];
+  const wrapped=fn?.name===(rs?'FunctionItem':'FunctionDefinition');
+  if(wrapped) {
+    if(statements.length!==1) fail(fn,'Write one query function.');
+    const block=fn.getChild(rs?'Block':'Body');
+    const args=fn.getChild('ParamList');
+    const resultType=fn.getChild(rs?'TypeIdentifier':'TypeDef');
+    if(!block||!args) fail(fn,'Write a query function with a body.');
+    if(rs && (!resultType||raw(resultType)!=='Query')) fail(fn,'Return a Query with -> Query.');
+    if(!rs && resultType && raw(resultType.lastChild)!=='Query') fail(resultType,'Use Query as the return type.');
+    const seen=new Set();
+    for(const arg of children(args)) {
+      if(!rs && arg.name==='TypeDef' && raw(arg.lastChild)==='Query') continue;
+      const id=rs?arg.firstChild:arg;
+      if(rs ? arg.name!=='Parameter'||id.name!=='BoundIdentifier'||raw(arg.lastChild)!=='Query'
+            : arg.name!=='VariableName') fail(arg,'Use a source name'+(rs?' followed by : Query.':'.'));
+      const key=raw(id);
+      if(!Object.hasOwn(inputs,key)||seen.has(key)) fail(id,'Use each source name at most once. Available inputs are '+Object.keys(inputs).join(', ')+'.');
+      seen.add(key);
+    }
+    statements=children(block).filter(n=>n.name!==':');
+  }
+  const last=statements.pop();
+  for(const statement of statements) assign(statement);
+  if(!last) fail(body,'Finish with a query.');
+  let result;
+  if(wrapped&&!rs) {
+    if(last.name!=='ReturnStatement'||children(last).length!==2) fail(last,'Return the query.');
+    result=last.lastChild;
+  } else {
+    if(last.name!=='ExpressionStatement') fail(last,'Finish with a DD Toolkit query expression.');
+    result=one(last);
+    if(rs&&result.name==='ReturnExpression') result=result.lastChild;
+  }
+  return compileBuilder(query(result),inputs);
 }
 
 export function request(language,text,inputs=schemas) {

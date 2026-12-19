@@ -21,16 +21,23 @@ The **Join fees** example reads both streams. Complete programs with numbered in
 
 ### [Rust](https://jubrad.github.io/dataflotilla-site/lab.html#rust) and [Python](https://jubrad.github.io/dataflotilla-site/lab.html#python)
 
-The [expression adapter](src/languages.js) parses DD Toolkit builder expressions with Lezer. It sends a symbolic pipeline or [relational expression](src/relations.js) to the embedded engine's Wasm binder, optimizer and DDIR compiler. The lab accepts one expression over the supplied source builders. General Rust and Python programs, imports, functions and arbitrary calls require a local toolchain.
+The [expression adapter](src/languages.js) parses DD Toolkit builder expressions with Lezer. It sends a symbolic pipeline or [relational expression](src/relations.js) to the embedded engine's Wasm binder, optimizer and DDIR compiler. Start with the supplied inputs. Name column expressions or intermediate queries with Rust `let` or Python assignments. Finish with the query to run. You can also wrap the code in one query function, using input names as parameters. Imports and arbitrary code require a local toolchain.
 
 ```rust
-orders.filter(col("units").gt(1))
-    .select([("id", col("id")), ("total", col("units") * col("price"))])
+fn line_totals(orders: Query) -> Query {
+    let total = col("units") * col("price");
+    orders.filter(col("units").gt(1))
+        .select([("id", col("id")), ("total", total)])
+}
 ```
 
 ```python
-orders.filter(col("units") > 1).select("id", total=col("units") * col("price"))
+total = col("units") * col("price")
+orders.filter(col("units") > 1)
+      .select("id", total=total)
 ```
+
+The browser treats a leading dot as a continuation in Python. When copying a multiline chain to a Python file, wrap it in parentheses or use explicit line continuations.
 
 Use integer literals in JavaScript's safe range, arithmetic, comparisons, `.filter()`, `.group_by()`, `.select()` and `.sum()`. To combine both streams, try `orders.join(fees, "id", "id")`. The lab accepts unordered queries. Use the SQL workspace for DDL and ordered queries.
 
@@ -40,7 +47,7 @@ A [dedicated worker](src/lab-worker.js) installs a fresh graph for each run. Eve
 
 ## Solve a streaming challenge
 
-Start at Heavy cargo in [SQL](https://jubrad.github.io/dataflotilla-site/?lang=sql#heavy), [DDIR](https://jubrad.github.io/dataflotilla-site/?lang=ddir#heavy), [Rust](https://jubrad.github.io/dataflotilla-site/?lang=rust#heavy) or [Python](https://jubrad.github.io/dataflotilla-site/?lang=python#heavy). All nine challenges use the same inputs and expected results in each language. Each editor opens blank. Open **Schema** or **Schema & syntax** to see the sources, output column order and language-specific help.
+Start at Heavy cargo in [SQL](https://jubrad.github.io/dataflotilla-site/?lang=sql#heavy), [DDIR](https://jubrad.github.io/dataflotilla-site/?lang=ddir#heavy), [Rust](https://jubrad.github.io/dataflotilla-site/?lang=rust#heavy) or [Python](https://jubrad.github.io/dataflotilla-site/?lang=python#heavy). All nine challenges use the same inputs and expected results in each language. Each editor starts blank and reopens your draft when you return. Open **Schema** or **Schema & syntax** to see the sources, output column order and language-specific help.
 
 - SQL accepts a `SELECT` or `WITH` query. The demo wraps it in a materialized view.
 - DDIR accepts a collection expression or a graph that exports `"answer"`. Use `cargo`, `rates` or `routes` directly where available. The adapter binds sources automatically. Text is a UTF-8 byte list. Return the requested fields in order across the key and value. For example, `(id, bill)` and `((id, bill), ())` both represent a two-field result.
@@ -66,7 +73,7 @@ The [checker](src/challenges.js) generates two deterministic sequences of insert
 
 Checkmarks on the language buttons show which languages you’ve solved the current challenge in. The challenge row tracks the selected language. Earn a green ★ by solving a challenge in all four languages. Hover over a challenge to see its solved languages.
 
-The browser remembers the last challenge and language. It saves drafts, passing solutions and progress separately per language in local storage. Use **Draft** or **My solution** to load saved code. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored code runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
+The browser remembers the last challenge and language. It saves drafts, passing solutions and progress separately per language in local storage. Use **My solution** to view a passing answer and **Draft** to switch back to your work. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored code runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
 
 ## Start with an empty database
 

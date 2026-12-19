@@ -8,6 +8,18 @@ export async function checkLab(page,shot) {
   assert.throws(()=>request('rust','orders.select([("x", unexpected())])'));
   assert.throws(()=>request('python','__import__("os")'));
   assert.throws(()=>request('python','orders.filter(3.14)'));
+  const chain='orders.filter(col("id") > 1)\n      .select(twice=col("id") * 2)';
+  assert.deepEqual(request('python',chain),request('python','(\n'+chain+'\n)'));
+  assert.deepEqual(request('python',chain),request('python',chain.replace('\n','')));
+  assert.deepEqual(request('python','q = orders\nq.filter(col("id") > 1).difference(q)'),
+    request('python','orders.filter(col("id") > 1).difference(orders)'));
+  assert.throws(()=>request('rust','let bad = unexpected();\norders'),/Line 1/);
+  assert.throws(()=>request('rust','let a = col("id");\nlet a = 2;\norders'),/Line 2/);
+  assert.throws(()=>request('rust','fn build(missing: Query) -> Query { missing }'),/Available inputs/);
+  assert.throws(()=>request('python','import os\norders'),/Line 1/);
+  assert.throws(()=>request('python','a = col("id")\norders\n    .unknown(a)'),/Unsupported/);
+  const doubles=Array.from({length:20},(_,i)=>'v'+(i+1)+' = v'+i+' + v'+i);
+  assert.throws(()=>request('python',['v0 = col("id")',...doubles,'orders.select(n=v20)'].join('\n')),/too large/);
   assert.equal(bindDdir('-- orders\noutput "orders" = fees;').split('\n')[0],'let fees = input 0 : ((int, int), ());');
   const ready=async (language)=>{
     await page.waitForFunction(lang=>document.querySelector('#notice').textContent.startsWith(lang+' ·')&&
