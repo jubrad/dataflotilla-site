@@ -173,13 +173,35 @@ try {
     assert.equal(filter.input.Input.columns[filter.predicate.op.Binary[1].op.Field].name,'units');
     assert.deepEqual(program.columns,[{name:'id',ty:'Int'},{name:'total',ty:'Int'}]);
     assert.match(await page.locator('#plan details').first().textContent(),/output "result"/);
-    const results=await page.locator('#result code').evaluateAll(nodes=>nodes.slice(0,2).map(n=>JSON.parse(n.textContent)));
+    const results=await page.locator('#result details code').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.textContent)));
     assert.deepEqual(results.map(r=>r.result.map(row=>row.values)),[[[1,10],[2,12],[4,12]],[[1,15],[2,12],[4,12]]]);
-    for (const width of [1280,375]) {
+    assert.deepEqual(await page.locator('.snapshots span').allTextContents(),
+      results.map(s=>s.result.map(r=>'('+r.values.join(', ')+')').join('  ')));
+    const stages=['request','plan','runtime','change','result'];
+    assert.deepEqual(await page.locator('.route a').evaluateAll(as=>as.map(a=>a.hash)),stages.map(s=>'#'+s));
+    for (const width of [1280,820,375,320]) {
       await page.setViewportSize({width,height:800});
-      await page.locator('details').evaluateAll(ds=>ds.forEach(d=>d.open=true));
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      for(const open of [false,true]){
+        await page.locator('details').evaluateAll((ds,state)=>ds.forEach(d=>d.open=state),open);
+        const stops=await page.locator('.story section').evaluateAll(nodes=>nodes.map(s=>{
+          const pin=s.querySelector('.pin').getBoundingClientRect();
+          const content=s.querySelector('.copy').getBoundingClientRect();
+          return {id:s.id,x:pin.left,top:pin.top,left:content.left,right:content.right};
+        }));
+        assert.deepEqual(stops.map(s=>s.id),stages);
+        for(const [i,s] of stops.entries()) {
+          assert.ok(i%2 ? s.x>s.right : s.x<s.left);
+          if(i)assert.ok(s.top>stops[i-1].top);
+        }
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+          [...document.querySelectorAll('.copy,.visual,.route')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+      }
     }
+    await page.click('.route a[href="#plan"]');
+    await page.locator('#plan h2').waitFor();
+    assert.ok(await page.locator('#plan h2').evaluate(h=>h.getBoundingClientRect().top<innerHeight));
+    await page.click('.bottom a');
+    assert.ok(await page.locator('h1').evaluate(h=>h.getBoundingClientRect().top>=0));
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
     console.log('Passed Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);

@@ -13,67 +13,140 @@
 <body>
 <!-- header -->
 <main class="story">
-<p class="tag">Under the hood &nbsp; / &nbsp; Flow lab</p>
-<h1>Life of a query</h1>
-<p class="lead">An order goes from two units to three. Its total changes from 10 to 15. What runs once, and what runs again?</p>
-<nav class="route" aria-label="Query stages">
-<a href="#request">01 <b>Submit</b></a><a href="#plan">02 <b>Compile</b></a><a href="#runtime">03 <b>Install</b></a><a href="#change">04 <b>Update</b></a><a href="#result">05 <b>Read</b></a>
-</nav>
-<p>This trace comes from the WebAssembly engine shipped with the <a href="./lab.html#sql">Flow lab</a>. Open the examples to see the actual messages and graph. You can read this page without starting the engine.</p>
+<div id="surface">
+  <div class="chart">
+    <div class="intro-copy">
+      <p class="bearing">Flow lab &nbsp; / &nbsp; Under the hood</p>
+      <h1>Life of a query</h1>
+      <p class="lead">An order goes from two units to three. Its total changes from 10 to 15. Dive below the surface to see what runs once and what runs again.</p>
+      <nav class="route" aria-label="Query stages">
+        <a href="#request">Submit</a><a href="#plan">Compile</a><a href="#runtime">Install</a><a href="#change">Update</a><a href="#result">Read</a>
+      </nav>
+    </div>
+    <img class="fleet" src="./surface.svg" alt="" width="640" height="350">
+  </div>
+</div>
+<div class="sea">
+<div class="chart">
+<svg class="course departure" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M750 0C750 99 0 0 0 100"/>
+</svg>
 <section id="request">
-<span class="tag">01 &nbsp; / &nbsp; Browser</span>
-<h2>Submit the question</h2>
-<p>Choose <strong>SQL</strong> and <strong>Line totals</strong>. Each order has an ID, a quantity and a price. Keep orders with at least two units and multiply quantity by price.</p>
-<pre><code><!-- trace:sql --></code></pre>
-<p><strong>Run flow</strong> sends two things to a dedicated Web Worker. The request describes the available tables and the computation. The initial changes supply the rows. Separating the two lets us send just the changes on subsequent steps.</p>
-<details><summary>Request · code and schemas</summary><pre><code><!-- trace:request --></code></pre></details>
-<details><summary>Initial changes · one copy of each input row</summary><pre><code><!-- trace:initial --></code></pre></details>
-<p>What does the compiler make of that request? Inside the worker, <code>installFlow(request)</code> passes the JSON to Rust in Wasm. The SQL frontend parses the text, binds each name to a column and checks types. It builds a <strong>Program</strong>, DD Toolkit’s internal typed relational tree. The caller only supplies the source and schemas.</p>
-<pre class="tree" aria-label="Bound Program, read from the input up">Program → id Int, total Int
-  Project   Field(0), Field(1) × Field(2)
-    Filter  Field(1) &gt; 1  → Bool
-      Input orders(id Int, units Int, price Int)</pre>
-<p>Read from the bottom up. Fields count from zero, so <code>Field(1)</code> means <code>units</code> in both the filter and the multiplication. <code>Project</code> builds a new row with just two fields.</p>
-<details id="program"><summary>Bound Program · full compiler JSON</summary><pre><code><!-- trace:program --></code></pre></details>
+  <span class="water" aria-hidden="true"></span>
+  <span class="pin">01</span>
+  <div class="copy">
+    <p class="bearing">Browser &nbsp; / &nbsp; SQL frontend</p>
+    <h2>Submit the question</h2>
+    <p>In the <a href="./lab.html#sql">Flow lab</a>, choose <strong>SQL</strong> and <strong>Line totals</strong>. Keep orders with at least two units and multiply quantity by price.</p>
+    <pre><code><!-- trace:sql --></code></pre>
+    <p><strong>Run flow</strong> sends the code and table schemas to a Web Worker. It sends the initial rows separately. Later steps can supply just the changes.</p>
+    <details><summary>Request · code and schemas</summary><pre><code><!-- trace:request --></code></pre></details>
+    <details><summary>Initial changes · one copy of each row</summary><pre><code><!-- trace:initial --></code></pre></details>
+  </div>
+  <div class="visual">
+    <p class="bearing">Inside the worker</p>
+    <h3>The bound Program</h3>
+    <p><code>installFlow(request)</code> passes JSON to Rust in Wasm. The SQL frontend resolves names, checks types and builds DD Toolkit’s internal <strong>Program</strong>.</p>
+    <div class="tree" role="group" aria-label="Bound Program, read from the input up">
+      <div><b>Project</b><span>Field(0), Field(1) × Field(2)</span></div>
+      <div><b>Filter</b><span>Field(1) &gt; 1 → Bool</span></div>
+      <div><b>Input</b><span>orders(id, units, price)</span></div>
+    </div>
+    <p>Read up from <strong>Input</strong>. Fields start at zero, so <code>Field(1)</code> means units. The output has two integer columns, <code>id</code> and <code>total</code>.</p>
+    <details id="program"><summary>Bound Program · full compiler JSON</summary><pre><code><!-- trace:program --></code></pre></details>
+  </div>
 </section>
 <section id="plan">
-<span class="tag">02 &nbsp; / &nbsp; DD Toolkit</span>
-<h2>Turn the Program into a graph</h2>
-<p>The optimizer can simplify the tree before lowering. For Line totals the logical and optimized <code>Program</code> are identical. We captured the tree with DD Toolkit and checked that it lowers to exactly the graph returned by the browser.</p>
-<p>The runtime executes Differential Dataflow IR, or <strong>DDIR</strong>. In the source below, look for <code>input 0</code>, <code>filter</code> and <code>map</code>. The longer expressions also handle nullable values.</p>
-<details><summary>Generated DDIR · full graph</summary><pre><code><!-- trace:source --></code></pre></details>
-<p>Rust and Python in the lab are builder expressions. The browser turns them into a structured request that reaches the same relational compiler. Handwritten DDIR enters at the graph stage. The lab adds input declarations for named sources.</p>
-<details><summary>Python builder · request code</summary><pre><code><!-- trace:pipeline --></code></pre></details>
-<details><summary>Handwritten DDIR · after input binding</summary><pre><code><!-- trace:ddir --></code></pre></details>
+  <span class="water" aria-hidden="true"></span>
+  <span class="pin">02</span>
+  <div class="copy">
+    <p class="bearing">DD Toolkit &nbsp; / &nbsp; Compiler</p>
+    <h2>Compile the graph</h2>
+    <p>The optimizer can simplify the relational tree. For Line totals the logical and optimized <code>Program</code> are identical. The compiler lowers the tree to Differential Dataflow IR, or <strong>DDIR</strong>.</p>
+    <p>Find <code>input 0</code>, <code>filter</code> and <code>map</code> in the generated graph. The longer expressions handle nullable values.</p>
+    <details><summary>Generated DDIR · full graph</summary><pre><code><!-- trace:source --></code></pre></details>
+  </div>
+  <div class="visual">
+    <p class="bearing">Other ways in</p>
+    <h3>Where the frontends meet</h3>
+    <div class="flow"><span>SQL · Rust · Python</span><i>↓</i><span>Program</span><i>↓</i><span>DDIR</span></div>
+    <p>The lab translates Rust and Python builders into structured requests for the same compiler. Handwritten DDIR joins at the graph. The lab adds the input declarations.</p>
+    <details><summary>Python builder · request code</summary><pre><code><!-- trace:pipeline --></code></pre></details>
+    <details><summary>Handwritten DDIR · bound inputs</summary><pre><code><!-- trace:ddir --></code></pre></details>
+  </div>
 </section>
 <section id="runtime">
-<span class="tag">03 &nbsp; / &nbsp; WebAssembly</span>
-<h2>Install the graph once</h2>
-<p>The runtime checks the input shapes and prepares the graph. The physical decision here is simple. One Timely worker inside this tab executes the graph. There is no remote scheduler, network exchange or object store. Timely schedules operators as work becomes available.</p>
-<p>Both <code>orders</code> and <code>fees</code> were available, but only <code>orders</code> fills a slot. The reply also tells the lab how to label the result. The graph exports errors separately so a failing calculation can withhold its rows.</p>
-<details><summary>Install reply · bindings, columns and outputs</summary><pre><code><!-- trace:ports --></code></pre></details>
-<p>The worker calls <code>advanceFlow(initial)</code>. Order 1 passes the filter and produces <code>[1, 10]</code>. Order 3 has just one unit, so it never reaches the result.</p>
+  <span class="water" aria-hidden="true"></span>
+  <span class="pin">03</span>
+  <div class="copy">
+    <p class="bearing">WebAssembly &nbsp; / &nbsp; Timely</p>
+    <h2>Install the graph once</h2>
+    <p>The runtime checks input shapes and installs the graph on one Timely worker inside this tab. Timely schedules operators as work arrives. There’s no remote scheduler or object store here.</p>
+    <p>Both <code>orders</code> and <code>fees</code> were available. Only <code>orders</code> fills a slot. The reply tells the lab how to label the result. A separate error stream lets the reader withhold rows if a calculation fails.</p>
+    <details><summary>Install reply · bindings, columns and outputs</summary><pre><code><!-- trace:ports --></code></pre></details>
+  </div>
+  <div class="visual">
+    <p class="bearing">First input batch</p>
+    <h3>Which orders pass?</h3>
+    <p>The worker calls <code>advanceFlow(initial)</code>. Follow each row through the filter and multiplication.</p>
+    <table class="rows" aria-label="First input batch and resulting totals">
+      <thead><tr><th>Order</th><th>Units × price</th><th>Total</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>2 × 5</td><td><strong>10</strong></td></tr>
+        <tr><td>2</td><td>4 × 3</td><td><strong>12</strong></td></tr>
+        <tr><td>3</td><td>1 × 5</td><td><em>Filtered out</em></td></tr>
+        <tr><td>4</td><td>3 × 4</td><td><strong>12</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
 </section>
 <section id="change">
-<span class="tag">04 &nbsp; / &nbsp; Differential Dataflow</span>
-<h2>Change one order</h2>
-<p>Select <strong>Step</strong>. The browser sends the old and new versions of order 1 together in one call to <code>advanceFlow(changes)</code>. A signed weight says how many copies to remove or add.</p>
-<div class="delta" aria-label="Order 1 at the next epoch">
-<div><b>−1</b><span>2 units × 5</span><strong>Remove 10</strong></div>
-<div><b>+1</b><span>3 units × 5</span><strong>Add 15</strong></div>
-</div>
-<details><summary>Step message · two signed rows</summary><pre><code><!-- trace:changes --></code></pre></details>
-<p>Both changes pass through the installed filter and multiplication. Timely tracks outstanding work. Once the output frontier passes this step, no more changes for it can arrive. The reader can see the replacement as a single completed update.</p>
+  <span class="water" aria-hidden="true"></span>
+  <span class="pin">04</span>
+  <div class="copy">
+    <p class="bearing">Differential Dataflow &nbsp; / &nbsp; Updates</p>
+    <h2>Change one order</h2>
+    <p>Select <strong>Step</strong>. The browser sends both versions of order 1 in one call to <code>advanceFlow(changes)</code>. Each signed weight tells the graph how many copies to remove or add.</p>
+    <details><summary>Step message · two signed rows</summary><pre><code><!-- trace:changes --></code></pre></details>
+    <p>Both changes pass through the installed filter and multiplication. Timely tracks outstanding work. Once the output frontier passes this step, no more changes for it can arrive.</p>
+  </div>
+  <div class="visual">
+    <p class="bearing">One completed step</p>
+    <h3>Two changes, one replacement</h3>
+    <div class="delta" aria-label="Order 1 at the next epoch">
+      <div><b>−1</b><span>2 units × 5</span><strong>Remove 10</strong></div>
+      <div><b>+1</b><span>3 units × 5</span><strong>Add 15</strong></div>
+    </div>
+    <p>Orders 2 and 4 still contribute 12 apiece. Neither has to pass through the graph again.</p>
+  </div>
 </section>
 <section id="result">
-<span class="tag">05 &nbsp; / &nbsp; Browser</span>
-<h2>Read the new answer</h2>
-<p>The graph processes changes incrementally. The lab requests a full result snapshot after each step, then compares row weights in JavaScript to display the changes. Orders 2 and 4 appear in both snapshots. Neither belongs in the change list.</p>
-<details><summary>First result snapshot</summary><pre><code><!-- trace:first --></code></pre></details>
-<details><summary>Result after one step</summary><pre><code><!-- trace:second --></code></pre></details>
-<p>Try changing the filter to <code>units &gt; 2</code> and running the flow again from a fresh page. Order 1 starts outside the result. What change should you see when it crosses the threshold?</p>
-<a class="launch" href="./lab.html#sql">Open the SQL example →</a>
+  <span class="water" aria-hidden="true"></span>
+  <span class="pin">05</span>
+  <div class="copy">
+    <p class="bearing">Result stream &nbsp; / &nbsp; Browser</p>
+    <h2>Read the new answer</h2>
+    <p>The graph processes changes incrementally. The lab reads a full snapshot after each step and compares row weights in JavaScript. Only the first pair of <code>id</code> and <code>total</code> changes.</p>
+    <div class="snapshots" aria-label="Results as pairs of order ID and total">
+      <div><b>Before</b><span><!-- trace:beforeRows --></span></div>
+      <div><b>After</b><span><!-- trace:afterRows --></span></div>
+    </div>
+    <details><summary>First result snapshot</summary><pre><code><!-- trace:first --></code></pre></details>
+    <details><summary>Result after one step</summary><pre><code><!-- trace:second --></code></pre></details>
+  </div>
+  <div class="visual">
+    <p class="bearing">Try it yourself</p>
+    <h3>What if the filter changes?</h3>
+    <p>Change the filter to <code>units &gt; 2</code> and run the flow on a fresh page. Order 1 starts outside the result. What should you see when it crosses the threshold?</p>
+    <a class="launch" href="./lab.html#sql">Open the SQL example →</a>
+  </div>
 </section>
+<div class="bottom">
+  <p>Messages and DDIR captured from the Flow lab’s WebAssembly engine. The bound Program was captured separately with DD Toolkit and checked against the same graph.</p>
+  <a href="#surface">↑ Back to the surface</a>
+</div>
+</div>
+</div>
 </main>
 </body>
 </html>

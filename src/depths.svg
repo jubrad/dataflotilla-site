@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 212" preserveAspectRatio="none">
+  <defs>
+    <path id="weed" d="M0 0Q-14 -26 0 -55T-3 -110Q20 -85 9 -52T14 -1M4 2Q-32 -10 -26 -78Q-16 -27 4 -24M7 0Q35 -20 28 -63Q16 -17 4 -27" />
+    <path id="coral" d="M0 0v-42q0 -10 -11 -16t-12 -28m23 59q-36 -8 -35 -36m36 40q5 -24 28 -28q12 -1 11 -29m-23 34l2 -25m-17 23l5 -46" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="8"/>
+  </defs>
+  <g fill="#114353" color="#114353"><use href="#weed" transform="translate(232 157) scale(.76)"/><use href="#coral" transform="translate(1180 180)"/><path d="M0 84Q208 129 300 158T655 168T966 161T1440 66V212H0Z"/></g>
+  <g fill="#0d3343"><use href="#weed" transform="translate(47 155) scale(1.37)"/><use href="#weed" transform="translate(124 148) scale(.8)"/><use href="#weed" transform="translate(1400 177) scale(1.53)"/><path d="M0 112Q130 153 288 169T640 186T1020 175T1440 140V212H0Z"/></g>
+  <g color="#327374"><use href="#coral" transform="translate(173 179)"/><use href="#coral" transform="translate(1325 155) scale(1.15)"/></g>
+  <g fill="#082431"><use href="#weed" transform="translate(1251 185) scale(.85)"/><use href="#weed" transform="translate(1320 220) scale(.65)"/><path d="M0 141l88 19 15 -5 87 19 31 -5 75 25Q573 207 690 194T986 190T1440 143V212H0Z"/></g>
+</svg>

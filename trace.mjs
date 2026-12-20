@@ -31,7 +31,9 @@ export function article(template, wasm) {
   const digest=text=>createHash('sha256').update(text).digest('hex');
   if (digest(JSON.stringify(data.spec))!==fixture.requestSha256 || digest(source)!==fixture.ddirSha256)
     throw Error('Recapture the Line totals Program for this request and DDIR (see README).');
+  const rows=snapshot=>snapshot.result.map(row=>'('+row.values.join(', ')+')').join('  ');
   const examplesByName={
+    beforeRows:rows(data.first), afterRows:rows(data.second),
     program:fixture.logical,
     sql:data.spec.code.sql, request:data.spec, ports, source,
     first:data.first, second:data.second, initial:data.initial, changes:data.changes,

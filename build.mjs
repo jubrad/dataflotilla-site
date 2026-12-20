@@ -51,6 +51,7 @@ writeFileSync('dist/.nojekyll','');
 // A static article, with the same navigation and no Wasm download on read.
 const guideHeader=header('lifecycle.html');
 const story=article(read('src/lifecycle.html'),wasm).replace('<!-- header -->',guideHeader);
-copyFileSync('src/lifecycle.css','dist/lifecycle.css');
+for(const file of ['lifecycle.css','surface.svg','waterline.svg','depths.svg','turn.svg','shoal.svg'])
+  copyFileSync('src/'+file,'dist/'+file);
 writeFileSync('dist/lifecycle.html', story.replace(/\.\/(style.css|lifecycle.css|mark.svg)"/g,
   (_,name) => './'+name+'?v='+hash(readFileSync('dist/'+name))+'"'));

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 65">
+  <defs>
+    <g id="fish">
+      <path d="M5 10Q18 -5 39 9L51 2L49 11L52 19L39 13Q20 24 5 10Z"/>
+      <path d="M16 7L29 0L33 7M20 13L25 22L28 15"/>
+      <circle cx="13" cy="9" r="1.5" fill="#d9f6d4"/>
+    </g>
+  </defs>
+  <g fill="#236568">
+    <use href="#fish" transform="translate(16 34) rotate(-10) scale(.54)"/>
+    <use href="#fish" transform="translate(48 6) rotate(2) scale(.84)"/>
+    <use href="#fish" transform="translate(65 36) rotate(5)"/>
+    <use href="#fish" transform="translate(112 19) rotate(-3) scale(.66)"/>
+    <use href="#fish" transform="translate(136 45) rotate(-7) scale(.58)"/>
+    <use href="#fish" transform="translate(160 19) rotate(8) scale(.70)"/>
+  </g>
+  <g fill="none" stroke="#f7fff0" stroke-width="1.5">
+    <circle cx="11" cy="22" r="3"/><circle cx="16" cy="11" r="2"/>
+    <circle cx="203" cy="36" r="4"/><circle cx="216" cy="23" r="2"/>
+  </g>
+</svg>
