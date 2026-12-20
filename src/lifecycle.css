@@ -215,3 +215,7 @@ body { display:block; height:auto }
   .flow i { transform:none }
   .delta div { flex-wrap:wrap; font-size:13px; padding:10px }
 }
+
+.paths { grid-column:1/4; grid-row:2; margin-top:36px; display:grid; grid-template-columns:1fr 1fr; gap:5%; align-items:center; padding:clamp(18px,2.5vw,32px); background:#fafff2cb; border-radius:20px; scroll-margin-top:20px }
+.paths a { font-weight:650 }
+@media(max-width:820px){ .paths { display:block; margin-top:0 } }

@@ -35,6 +35,10 @@ export async function checkWorkspace(page,base,requests,shot) {
   assert.deepEqual(await rows('#rows'),[['5','1']]);
   await page.selectOption('#history',{index:1});
   assert.equal(await page.inputValue('#command'),'SELECT 5;');
+  await page.click('#inspect-path');
+  assert.equal(await page.textContent('#path-title'),'DDIR');
+  assert.equal(await page.isVisible('#path-dialog .path-direct'),false);
+  await page.keyboard.press('Escape');
   await page.click('#advance');
   await page.click('#exit');
   assert.equal(await page.inputValue('#command'),'SELECT 5;');
@@ -100,4 +104,46 @@ export async function checkWorkspace(page,base,requests,shot) {
   await run();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await shot('database-mobile');
+
+  // The article opens the walkthrough in a fresh tab.
+  await page.goto(new URL('lifecycle.html#paths',base).href);
+  assert.equal(await page.locator('#paths .query-path').count(),1);
+  const guide=await page.locator('#paths a').getAttribute('href');
+  await page.goto(new URL(guide,base).href);
+  await page.waitForSelector('#state.ready');
+  for (const [step,title] of [null,null,'Direct · built index','Direct · reused index','Index → DDIR'].entries()) {
+    if (step) await page.click('#advance');
+    await run();
+    assert.equal(await page.isVisible('#inspect-path'),!!title);
+    if(!title) continue;
+    await page.click('#inspect-path');
+    assert.equal(await page.textContent('#path-title'),title);
+    assert.equal(await page.textContent('#path-sql'),await page.inputValue('#command'));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+      document.querySelector('#path-dialog').scrollWidth<=document.querySelector('#path-dialog').clientWidth));
+    if(step===4) {
+      assert.match(await page.textContent('#path-detail'),/3 candidates.*61 rows/);
+      await shot('index-mobile');
+    }
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize({width:1280,height:720});
+  await page.click('#advance');
+  await page.click('#advance');
+  await run();
+  assert.equal(await page.isVisible('#inspect-path'),false);
+  await page.selectOption('#history',{index:3});
+  await page.click('#inspect-path');
+  assert.equal(await page.textContent('#path-title'),'Direct · reused index');
+  assert.match(await page.textContent('#path-epoch'),/Epoch 1/);
+  await page.keyboard.press('Escape');
+  await run();
+  assert.deepEqual(await rows('#rows'),[['3','25','1']]);
+  await page.click('#inspect-path');
+  assert.equal(await page.textContent('#path-title'),'Direct · built index');
+  assert.match(await page.textContent('#path-epoch'),/Epoch 2/);
+  await page.keyboard.press('Escape');
+  await reset();
+  assert.equal(await page.isVisible('#inspect-path'),false);
+  assert.equal(await page.locator('#history option').count(),1);
 }

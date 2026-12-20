@@ -34,6 +34,7 @@ export function connect(instance) {
     execute: sql => run(sql, 1),
     query: sql => run(sql, 0),
     statement: sql => run(sql, 5),
+    statementProfiled: sql => run(sql, 8),
     subscribe(name) {
       const {id,columns} = run(name,2);
       let open = true;

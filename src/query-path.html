@@ -1,0 +1,14 @@
+<div class="query-path" role="group" aria-label="Two ways to answer a one-shot query">
+  <div class="path-source">Sealed columnar snapshot</div>
+  <div class="path-index">Shared sorted index</div>
+  <div class="path-options">
+    <div class="path-direct">
+      <strong>Direct result</strong>
+      <span>Scan the range and compute the count or sum.</span>
+    </div>
+    <div class="path-graph">
+      <strong>Temporary DDIR</strong>
+      <span>Filter the candidates and run the remaining operators.</span>
+    </div>
+  </div>
+</div>

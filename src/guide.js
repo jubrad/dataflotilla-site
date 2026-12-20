@@ -61,3 +61,15 @@ WHERE id = 1;`,
 ORDER BY port;`,
   },
 ];
+
+const total = 'SELECT COUNT(*), SUM(crates) AS total\nFROM orders\nWHERE port_id BETWEEN 10 AND 12;';
+export const ranges = [
+  {title:'Compare two query paths',text:'Run SQL to create an orders table. We’ll ask two questions about the same three ports and compare how the engine answers them.',
+    sql:'CREATE TABLE orders (port_id BIGINT, crates BIGINT);'},
+  {title:'Load 64 orders',text:'Run this insert. Each port gets one order. The orders for ports 10, 11 and 12 carry 11, 12 and 13 crates.',
+    sql:'INSERT INTO orders VALUES\n'+Array.from({length:64},(_,i)=>'('+i+', '+(i+1)+')').join(', ')+';'},
+  {title:'Get one total',text:'Run SQL and choose Query path. The engine builds an index and counts 3 orders and 36 crates directly, without starting a graph.',sql:total},
+  {title:'Run the same query',text:'The data hasn’t changed. Run SQL again and open Query path. This time the engine can reuse the sorted index.',sql:total},
+  {title:'Group by port',text:'Run SQL to get one total per port. The same index finds three orders. A temporary DDIR graph groups them. Check Query path to see both steps.',
+    sql:'SELECT port_id, SUM(crates) AS total\nFROM orders\nWHERE port_id BETWEEN 10 AND 12\nGROUP BY port_id;'},
+];

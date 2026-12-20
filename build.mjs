@@ -20,13 +20,13 @@ await bundle('play',{__WORKER__:challengeWorker});
 const labWorker=await bundle('lab-worker',{__WASM__:JSON.stringify(hash(wasm))});
 await bundle('lab',{__WORKER__:labWorker});
 for(const file of ['lab.css','database.css','play.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
-const read=path=>readFileSync(path,'utf8');
+const read=path=>readFileSync(path,'utf8').replace('<!-- query path -->',()=>readFileSync('src/query-path.html','utf8'));
 const notices=Object.entries(JSON.parse(read('package-lock.json')).packages)
   .filter(([path,dep])=>path&&!dep.dev)
   .map(([path,dep])=>path.slice(13)+' '+dep.version+'\n'+read(path+'/LICENSE'));
 writeFileSync('dist/notices.txt',[read('vendor/notices.txt'),...notices].join('\n\n'));
 const pages={'index.html':'Challenges','cafe.html':'Café demo','lab.html':'Flow lab','database.html':'SQL workspace'};
-writeFileSync('dist/style.css',read('src/style.css')+'\n'+read('src/navigation.css'));
+writeFileSync('dist/style.css',read('src/style.css')+'\n'+read('src/navigation.css')+'\n'+read('src/query-path.css'));
 function header(page) {
   const links=Object.entries(pages).map(([file,title])=>
     '<a href="./'+(file==='index.html'?'':file)+'"'+(file===page?' aria-current="page"':'')+
@@ -38,7 +38,7 @@ function header(page) {
     (page==='lifecycle.html'?'':'<button id="help" aria-haspopup="dialog">How it works</button>')+'</div></div></header>';
 }
 for (const page of Object.keys(pages)) {
-  let html=readFileSync('src/'+page,'utf8');
+  let html=read('src/'+page);
   const guide=read('src/help.html').replace('<!-- page-guide -->',read('src/'+page.replace('.html','-guide.html')));
   html=html.replace('<!-- header -->',header(page)).replace('</body>',guide+'</body>');
   // Chrome refetches external favicons on each in-page challenge navigation.

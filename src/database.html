@@ -29,6 +29,7 @@
 </section>
 <section class="card editor">
 <div class="heading"><h2>SQL editor</h2>
+<button id="inspect-path" hidden>Query path</button>
 <select id="history" aria-label="Recent statements" disabled><option>History</option></select></div>
 <div class="code"><textarea id="command" aria-label="SQL statement" rows="7" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="SELECT 42 AS answer;"></textarea></div>
 <div class="apply"><span>Run one statement · ⌘ / Ctrl + Enter</span><button id="run" disabled>Run SQL</button></div>
@@ -59,10 +60,19 @@
 </main>
 <footer class="wrap">
 <details><summary>Supported SQL &amp; limits</summary>
-<p>Run one statement at a time. Select text to run only that statement. Try SELECT, VALUES, CREATE TABLE, INSERT, UPDATE, DELETE or CREATE MATERIALIZED VIEW. History keeps your last 30 statements in this tab.</p>
+<p>Run one statement at a time. Select text to run only that statement. Try SELECT, VALUES, CREATE TABLE, INSERT, UPDATE, DELETE or CREATE MATERIALIZED VIEW. History keeps the last 30 successful runs in this tab, including repeats. Select a read and choose Query path to inspect its original run.</p>
 <p>Use a single inline integer or text primary key. Materialized views need unique column names and an unordered query. This engine supports a subset of PostgreSQL syntax. Reset to remove tables and views.</p>
 <p>Each successful write advances the database epoch. The Changes panel follows one view and shows up to 100 recent entries. Switching views starts a fresh snapshot. Query results show up to 100 rows, with weight counting copies of each row.</p>
 <p>Everything runs in memory on one worker. Reloading or leaving this page discards this session. Large statements may hit the worker's memory, time or row limits.</p>
 </details>
 <a href="./">Challenges</a><span>Built with <a href="https://jubrad.github.io/dd-toolkit-site/">DD Toolkit</a></span><a href="https://github.com/jubrad/dataflotilla-site">GitHub</a><a href="./notices.txt">Third-party notices</a></footer>
+<dialog id="path-dialog" aria-labelledby="path-title">
+<form method="dialog"><button aria-label="Close query path">×</button></form>
+<p class="eyebrow" id="path-epoch"></p>
+<h2 id="path-title">Query path</h2>
+<pre id="path-sql"></pre>
+<!-- query path -->
+<p id="path-detail"></p>
+<a href="./lifecycle.html#paths" target="_blank" rel="noopener">How one-shot queries run ↗</a>
+</dialog>
 </body></html>

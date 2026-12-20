@@ -68,3 +68,13 @@
   .guide-actions{padding-bottom:9px}
   .lesson p{margin-top:5px}
 }
+
+#inspect-path { margin-left:auto; font-size:12px; padding:6px 8px; color:#fff5dc; background:transparent; border-color:#79a094 }
+#inspect-path:hover { background:#2c584e }
+#inspect-path:not([hidden])+#history { width:min(29%,125px) }
+#path-sql { max-height:20vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:#f0f6f1; border-radius:9px; padding:10px; font:13px/1.5 var(--mono) }
+#path-dialog a { display:inline-block; color:#165746; margin-top:12px; font-size:14px }
+#path-epoch { margin:0 0 6px; font-size:12px; color:var(--quiet) }
+#path-detail { font-size:14px }
+.editor .heading { gap:6px }
+@media(max-width:425px){ .editor .heading h2 { font-size:16px } #inspect-path { padding:6px } }

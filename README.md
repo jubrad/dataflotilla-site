@@ -77,6 +77,12 @@ Checkmarks on the language buttons show which languages you’ve solved the curr
 
 The browser remembers the last challenge and language. It saves drafts, passing solutions and progress separately per language in local storage. Use **My solution** to view a passing answer and **Draft** to switch back to your work. Port totals answers saved before the positive-total rule are available under **Previous SQL** for rechecking. Stored code runs only when you submit it. Clearing site data removes progress. If storage is unavailable the page keeps your work in memory until reload. The separate SQL workspace and café databases remain ephemeral.
 
+## Compare one-shot query paths
+
+[Follow the five-step index walkthrough](https://jubrad.github.io/dataflotilla-site/database.html#ranges). Run each statement, then choose **Query path** on a read. First the engine builds a sorted index for a count and sum, then it reuses the index. The final query feeds matching rows into a temporary graph for grouping. See the [diagram](https://jubrad.github.io/dataflotilla-site/lifecycle.html#paths).
+
+History keeps up to 30 successful executions in this tab, including repeats. Selecting an entry loads the SQL and its original execution details without rerunning it. Worker time includes the synchronous Wasm call and result conversion. It excludes queueing and display. Reset or reload clears the history.
+
 ## Start with an empty database
 
 The [SQL workspace](src/database.html) opens an independent, in-memory connection with no tables, views or generated data. The [eight-step tour](src/guide.js) loads editable SQL into the same editor. Each statement runs only when you choose **Run SQL** or press **Ctrl/⌘ + Enter**.

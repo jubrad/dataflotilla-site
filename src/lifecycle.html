@@ -87,9 +87,6 @@
       <pre tabindex="0" aria-label="Generated DDIR · Source"><code><!-- trace:source --></code></pre>
     </figure>
     <p>Follow <code>t0</code> to <code>t2</code> for the totals. A second branch, <code>t1</code>, checks for overflow. The outline skips the helper functions and shortens expressions to <code>…</code>. Choose <strong>Source</strong> to see every operation.</p>
-    <details><summary>Would a one-shot query do the same work?</summary>
-      <p>That depends on the physical plan, which decides how to read and process the data. For example, a one-shot query with a suitable index can start with just the rows that might match. Our live query keeps the filter in the graph because a future edit can make an order qualify.</p>
-    </details>
     <details><summary>Where do Rust, Python and handwritten DDIR fit?</summary>
       <p>The lab translates Rust and Python builder expressions into requests that also produce a <code>Program</code>. If you write DDIR yourself, you supply the graph directly.</p>
       <p>Here’s the request for the Python version of Line totals.</p>
@@ -108,6 +105,19 @@
       <figcaption>Bindings and outputs</figcaption>
       <pre><code><!-- trace:ports --></code></pre>
     </figure>
+  </div>
+  <div id="paths" class="paths">
+    <div>
+      <p class="bearing">Physical planning &nbsp; / &nbsp; One-shot queries</p>
+      <h3>Do we always need the graph?</h3>
+      <p>Line totals stays live, so the lab installs a graph. For a one-time answer, the engine can take a shortcut. Imagine asking how many orders went to ports 10 through 12 and how many crates they carried.</p>
+      <p>A sorted index lets the engine go straight to those orders. It can return the count and sum immediately. Ask for a separate total per port and it can feed those same rows into a temporary graph to finish the grouping.</p>
+      <a href="./database.html#ranges" target="_blank" rel="noopener">Compare both queries in the SQL workspace ↗</a>
+    </div>
+    <div>
+      <!-- query path -->
+      <p>In the browser, the index belongs to one in-memory snapshot. When a write changes the table, the engine drops that index. If there’s no suitable index, the graph can still run from a column scan.</p>
+    </div>
   </div>
 </section>
 <section id="runtime">

@@ -36,13 +36,15 @@ function changes() {
 }
 
 function statement(sql) {
-  const {epoch,result} = db.statement(sql);
+  const start = performance.now();
+  const {epoch,result,execution} = db.statementProfiled(sql);
+  const elapsed = performance.now()-start;
   if (result.kind === 'query') {
     result.total = result.rows.length;
     result.rows = result.rows.slice(0,100);
   }
   const batch = result.kind==='created' && result.view ? follow(result.name) : changes();
-  return {epoch,result,batch};
+  return {epoch,result,batch,execution,elapsed};
 }
 
 self.onmessage = async ({data}) => {

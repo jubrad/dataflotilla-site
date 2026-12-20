@@ -1,9 +1,12 @@
 import './navigation.js';
-import {lessons} from './guide.js';
+import {lessons as tour,ranges} from './guide.js';
+const rangeGuide=location.hash==='#ranges';
+const lessons=rangeGuide?ranges:tour;
 
 const $ = id=>document.getElementById(id);
 const editor=$('command');
 const recent=[];
+let inspected;
 let worker, pending, timeout, ready=false;
 let step=0, guiding=false, completed=false, draft='', previousView;
 const objects = new Set();
@@ -22,7 +25,12 @@ function controls() {
   editor.readOnly=!!pending;
   for (const el of $('objects').querySelectorAll('button')) el.disabled=busy;
 }
-function loadSql(sql) {
+function showPath(run) {
+  inspected=run;
+  $('inspect-path').hidden=!run?.execution;
+}
+function loadSql(sql,run) {
+  showPath(run);
   editor.value=sql;
   editor.setSelectionRange(0,0);
   editor.scrollTop=0;
@@ -36,7 +44,11 @@ function paintLesson() {
   $('progress').value=step+(completed?1:0);
   $('step').textContent=active?'Step '+(step+1)+' of '+lessons.length:'Guided tour';
   const button=$('advance');
-  if (finished) {
+  if (finished && rangeGuide) {
+    $('lesson-title').textContent='Compare your runs';
+    $('lesson-text').textContent='Select a read in History and open Query path. Now try a write and repeat the total. How does the plan change?';
+    button.textContent='Load a write →';
+  } else if (finished) {
     $('lesson-title').textContent='Your views are live';
     $('lesson-text').textContent='Each run adds 12 crates to Lima with a new shipment ID. Watch busy_ports change. Reset clears the database and restarts the guide.';
     button.textContent='Load challenge →';
@@ -45,15 +57,15 @@ function paintLesson() {
     $('lesson-text').textContent=lessons[step].text;
     button.textContent=step===lessons.length-1?'Finish guide ✓':'Next step →';
   } else {
-    $('lesson-title').textContent='Track a shipment';
-    $('lesson-text').textContent='Build a table, calculate cargo totals and watch two live views react to a correction. You run each statement in the editor.';
+    $('lesson-title').textContent=rangeGuide?'Explore the index':'Track a shipment';
+    $('lesson-text').textContent=rangeGuide?'See when a range scan can answer a query directly and when it needs a temporary graph.':'Build a table, calculate cargo totals and watch two live views react to a correction. You run each statement in the editor.';
     button.textContent=step || completed?'Resume guide →':'Start guide →';
   }
   controls();
 }
 $('advance').onclick=()=>{
   if (step===lessons.length) {
-    loadSql("INSERT INTO cargo\nSELECT COALESCE(MAX(id), 0) + 1, 'Lima', 12\nFROM cargo;");
+    loadSql(rangeGuide?"UPDATE orders SET crates=0 WHERE port_id=10;":"INSERT INTO cargo\nSELECT COALESCE(MAX(id), 0) + 1, 'Lima', 12\nFROM cargo;");
     return;
   }
   if (!guiding) {
@@ -66,7 +78,7 @@ $('advance').onclick=()=>{
   }
   if (step===lessons.length) {
     guiding=false;
-    loadSql(draft);
+    if (!rangeGuide) loadSql(draft);
   } else loadSql(lessons[step].sql);
   paintLesson();
 };
@@ -77,20 +89,59 @@ $('exit').onclick=()=>{
 };
 $('restore').onclick=()=>loadSql(lessons[step].sql);
 
-function remember(sql) {
-  const i=recent.indexOf(sql);
-  if (i>=0) recent.splice(i,1);
-  recent.unshift(sql);
+function route(p) {
+  if (p.path==='direct') return p.directRangeHit?'Direct · reused index':'Direct · built index';
+  if (p.rangeCandidates!=null) return 'Index → DDIR';
+  if (p.partialRows!=null) return 'Partial aggregate → DDIR';
+  if (p.joinIndexHits || p.joinIndexBuilds) return 'Join index → DDIR';
+  return p.fusedFilter?'Filter → DDIR':'DDIR';
+}
+
+function remember(sql,{execution,epoch,elapsed}) {
+  const run={sql,execution,epoch,elapsed};
+  recent.unshift(run);
   if(recent.length>30) recent.pop();
+  showPath(run);
   $('history').replaceChildren(new Option('History',''));
-  recent.forEach((text,index)=>{
-    const summary=text.replace(/\s+/g,' ').slice(0,65);
-    $('history').add(new Option(summary+(text.length>65?'…':''),index));
+  recent.forEach(({sql,execution,epoch,elapsed},index)=>{
+    const text=sql.replace(/\s+/g,' ');
+    const summary=text.slice(0,65)+(text.length>65?'…':'');
+    const prefix=execution?route(execution)+' · ':'';
+    $('history').add(new Option(prefix+summary+' · Epoch '+epoch+' · '+elapsed.toFixed(2)+' ms',index));
   });
 }
 $('history').onchange=()=>{
-  if ($('history').value) loadSql(recent[Number($('history').value)]);
+  const run=recent[Number($('history').value)];
+  if ($('history').value && run) loadSql(run.sql,run);
   $('history').selectedIndex=0;
+};
+$('inspect-path').onclick=()=>{
+  const {execution:p,epoch,sql,elapsed}=inspected;
+  const dialog=$('path-dialog');
+  const indexed=p.rangeCandidates!=null || p.path==='direct';
+  dialog.dataset.route=p.path;
+  dialog.dataset.index=indexed?'range':'none';
+  dialog.querySelector('.query-path').setAttribute('aria-label',route(p));
+  $('path-title').textContent=route(p);
+  $('path-epoch').textContent='Epoch '+epoch+' · '+elapsed.toFixed(2)+' ms in worker';
+  $('path-sql').textContent=sql;
+  dialog.querySelector('.path-index').textContent=indexed?'Shared sorted index':
+    p.joinIndexHits || p.joinIndexBuilds?'Join index probe':'No range scan';
+  dialog.querySelector('.path-graph span').textContent=indexed?'Filter the candidates and run the remaining operators.':'Run the graph on the prepared inputs.';
+  const notes=[];
+  if (p.path==='direct') {
+    notes.push('The engine '+(p.directRangeHit?'reused':'built')+' the sorted index and finished the aggregate without installing a graph.');
+  } else {
+    if (p.joinIndexHits) notes.push('The join reused a sorted index.');
+    if (p.joinIndexBuilds) notes.push('The join built a sorted index.');
+    if (p.rangeCandidates!=null) notes.push('The index selected '+label(p.rangeCandidates,'candidate')+'.');
+    if (p.prunedRows) notes.push('The scan skipped '+label(p.prunedRows,'row')+' in total.');
+    if (p.fusedFilter) notes.push('The scan evaluated the filter.');
+    if (p.partialRows!=null) notes.push('Local aggregation sent '+label(p.partialRows,'weighted row')+' to the graph.');
+    notes.push('A temporary graph finished this query.');
+  }
+  $('path-detail').textContent=notes.join(' ');
+  dialog.showModal();
 };
 
 function typeName(column) {
@@ -210,6 +261,7 @@ function receive({data}) {
   if (data.error) {
     if (pending.kind==='open') return stop(data.error);
     if (pending.kind==='follow') $('follow').value=previousView;
+    if (pending.kind==='statement') showPath();
     failure(data.error);
   } else if (data.ready) {
     ready=true;
@@ -218,9 +270,10 @@ function receive({data}) {
   } else {
     if (pending.kind==='follow') previousView=pending.name;
     if (data.result) {
+      if (pending.preview) showPath();
       renderResult(data.result,data.epoch);
       if (!pending.preview) {
-        remember(pending.sql);
+        remember(pending.sql,data);
         if (guiding) {
           completed=true;
           $('progress').value=step+1;
@@ -272,7 +325,7 @@ $('run').onclick=()=>{
   const sql=selected || editor.value.trim();
   if (sql) send({kind:'statement',sql});
 };
-editor.oninput=controls;
+editor.oninput=()=>{showPath();controls();};
 editor.onkeydown=e=>{
   if ((e.ctrlKey||e.metaKey) && e.key==='Enter') {
     e.preventDefault();
@@ -282,7 +335,7 @@ editor.onkeydown=e=>{
 const emptySchema=$('objects').firstElementChild;
 reset();
 function openGuide() {
-  if (location.hash==='#guide' && !guiding && step===0 && !completed) {
+  if ((rangeGuide || location.hash==='#guide') && !guiding && step===0 && !completed) {
     draft=editor.value;
     guiding=true;
     loadSql(lessons[0].sql);
