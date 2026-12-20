@@ -28,15 +28,19 @@
 <p><strong>Run flow</strong> sends two things to a dedicated Web Worker. The request describes the available tables and the computation. The initial changes supply the rows. Separating the two lets us send just the changes on subsequent steps.</p>
 <details><summary>Request · code and schemas</summary><pre><code><!-- trace:request --></code></pre></details>
 <details><summary>Initial changes · one copy of each input row</summary><pre><code><!-- trace:initial --></code></pre></details>
+<p>What does the compiler make of that request? Inside the worker, <code>installFlow(request)</code> passes the JSON to Rust in Wasm. The SQL frontend parses the text, binds each name to a column and checks types. It builds a <strong>Program</strong>, DD Toolkit’s internal typed relational tree. The caller only supplies the source and schemas.</p>
+<pre class="tree" aria-label="Bound Program, read from the input up">Program → id Int, total Int
+  Project   Field(0), Field(1) × Field(2)
+    Filter  Field(1) &gt; 1  → Bool
+      Input orders(id Int, units Int, price Int)</pre>
+<p>Read from the bottom up. Fields count from zero, so <code>Field(1)</code> means <code>units</code> in both the filter and the multiplication. <code>Project</code> builds a new row with just two fields.</p>
+<details id="program"><summary>Bound Program · full compiler JSON</summary><pre><code><!-- trace:program --></code></pre></details>
 </section>
 <section id="plan">
 <span class="tag">02 &nbsp; / &nbsp; DD Toolkit</span>
-<h2>Turn names into operations</h2>
-<p>The worker calls <code>installFlow(request)</code>. The JavaScript adapter encodes the request as JSON and passes it to Rust running in Wasm. The compiler uses the schema to resolve names and check types. In this query, <code>units</code> is the second integer in an order.</p>
-<pre class="tree" aria-label="Relational plan in reading order">orders (id, units, price)
-  → keep units &gt; 1
-  → emit (id, units × price)</pre>
-<p>That sketch shows the internal relational plan in reading order. The compiler simplifies the plan and lowers it to Differential Dataflow IR, or <strong>DDIR</strong>. This is the graph the runtime can execute. In the source below, look for <code>input 0</code>, <code>filter</code> and <code>map</code>. The longer expressions also handle nullable values.</p>
+<h2>Turn the Program into a graph</h2>
+<p>The optimizer can simplify the tree before lowering. For Line totals the logical and optimized <code>Program</code> are identical. We captured the tree with DD Toolkit and checked that it lowers to exactly the graph returned by the browser.</p>
+<p>The runtime executes Differential Dataflow IR, or <strong>DDIR</strong>. In the source below, look for <code>input 0</code>, <code>filter</code> and <code>map</code>. The longer expressions also handle nullable values.</p>
 <details><summary>Generated DDIR · full graph</summary><pre><code><!-- trace:source --></code></pre></details>
 <p>Rust and Python in the lab are builder expressions. The browser turns them into a structured request that reaches the same relational compiler. Handwritten DDIR enters at the graph stage. The lab adds input declarations for named sources.</p>
 <details><summary>Python builder · request code</summary><pre><code><!-- trace:pipeline --></code></pre></details>

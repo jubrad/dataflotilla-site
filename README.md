@@ -156,3 +156,16 @@ The checks exercise all nine challenges in all four languages against the vendor
 Maintainers with a DD Platform checkout can run `node refresh.mjs /path/to/dd-platform` from this directory. The checkout must include the embedded crate, WASI prerequisites and the site notice generator with its playground dependencies installed. This rebuilds the Wasm binary, checks it for local paths, and updates the JS bridge and third-party notices. Rebuild and rerun the site tests before committing those files together.
 
 See the [third-party notices](vendor/notices.txt). The pinned [Corgi checkout](https://github.com/frankmcsherry/WIP/tree/257efe3ac041fe1ef47f731eb635994413a34ea8/corgi) has no license declared in its manifest. This repository does not grant rights to third-party code.
+
+### Refresh the Line totals compiler trace
+
+The browser returns the graph, bindings and outputs. The internal tree in
+`src/line-totals-program.json` comes from DD Toolkit. To refresh it, use
+`trace(readFileSync('vendor/sql.wasm.gz'))` from `trace.mjs`. Pass the trace's
+`spec.code.sql` and deserialized `spec.schemas` to
+`dd_toolkit::compiler::sql::typed::compile_with_schemas`. Serialize that
+`Program` into `logical`. Compare it with its `.optimized()` form and update
+the explanation if they differ. Check that the optimized program's
+`.toolkit_ddir()?.plan().source` equals `plan.source` from the trace. Record
+the hex SHA-256 digests of `JSON.stringify(spec)` and the untrimmed
+`plan.source` as `requestSha256` and `ddirSha256`. The build checks both.

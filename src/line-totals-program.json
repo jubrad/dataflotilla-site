@@ -1,0 +1,91 @@
+{
+  "requestSha256": "480afa293631b06412797dd9cb21a50869c6983128bdc99101301ee517fed8b6",
+  "ddirSha256": "8a1751c828f76e0d173056bb32eb161acedfbb9361592cbc36cb14402a702f73",
+  "logical": {
+    "columns": [
+      {
+        "name": "id",
+        "ty": "Int"
+      },
+      {
+        "name": "total",
+        "ty": "Int"
+      }
+    ],
+    "root": {
+      "Project": {
+        "input": {
+          "Filter": {
+            "input": {
+              "Input": {
+                "table": "orders",
+                "columns": [
+                  {
+                    "name": "id",
+                    "ty": "Int"
+                  },
+                  {
+                    "name": "units",
+                    "ty": "Int"
+                  },
+                  {
+                    "name": "price",
+                    "ty": "Int"
+                  }
+                ]
+              }
+            },
+            "predicate": {
+              "ty": "Bool",
+              "op": {
+                "Binary": [
+                  ">",
+                  {
+                    "ty": "Int",
+                    "op": {
+                      "Field": 1
+                    }
+                  },
+                  {
+                    "ty": "Int",
+                    "op": {
+                      "Literal": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "expressions": [
+          {
+            "ty": "Int",
+            "op": {
+              "Field": 0
+            }
+          },
+          {
+            "ty": "Int",
+            "op": {
+              "Binary": [
+                "*",
+                {
+                  "ty": "Int",
+                  "op": {
+                    "Field": 1
+                  }
+                },
+                {
+                  "ty": "Int",
+                  "op": {
+                    "Field": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

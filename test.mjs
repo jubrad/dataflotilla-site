@@ -168,6 +168,10 @@ try {
     assert.equal(await page.locator('#directions a[href="./lifecycle.html"]').count(),1);
     await page.goto(new URL('lifecycle.html',base).href);
     assert.equal(await page.locator('.story section').count(),5);
+    const program=JSON.parse(await page.locator('#request #program code').textContent());
+    const filter=program.root.Project.input.Filter;
+    assert.equal(filter.input.Input.columns[filter.predicate.op.Binary[1].op.Field].name,'units');
+    assert.deepEqual(program.columns,[{name:'id',ty:'Int'},{name:'total',ty:'Int'}]);
     assert.match(await page.locator('#plan details').first().textContent(),/output "result"/);
     const results=await page.locator('#result code').evaluateAll(nodes=>nodes.slice(0,2).map(n=>JSON.parse(n.textContent)));
     assert.deepEqual(results.map(r=>r.result.map(row=>row.values)),[[[1,10],[2,12],[4,12]],[[1,15],[2,12],[4,12]]]);
