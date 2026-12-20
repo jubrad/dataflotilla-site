@@ -2,6 +2,8 @@
 
 [Streaming challenges](https://jubrad.github.io/dataflotilla-site/) · [Flow lab](https://jubrad.github.io/dataflotilla-site/lab.html) · [Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/cafe.html)
 
+[Life of a query](https://jubrad.github.io/dataflotilla-site/lifecycle.html) traces the Line totals example through the WebAssembly worker. The site build runs the shipped engine to capture the messages and graph.
+
 ## Write a dataflow
 
 The [Flow lab](https://jubrad.github.io/dataflotilla-site/lab.html) starts with a running DDIR example. Select **Step** once. Order 1 goes from two units to three at a price of 5. Its output retracts 10 and adds 15. Start **Simulate** to keep stepping, or edit the program and press **Ctrl/⌘ + Enter** to install it over the current inputs.

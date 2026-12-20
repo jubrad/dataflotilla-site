@@ -1,3 +1,4 @@
+import {article} from './trace.mjs';
 import {build} from 'esbuild';
 import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -34,7 +35,7 @@ function header(page) {
     '<span id="state" role="status">Opening engine…</span><button id="reset" aria-label="Reset">↺ &nbsp; Reset</button>':'';
   return '<header><div class="wrap"><a class="brand" href="./"><img src="./mark.svg" alt="" width="44">Dataflotilla</a>'+
     '<nav class="site-nav" aria-label="Explore">'+links+'</nav><div class="head-actions">'+controls+
-    '<button id="help" aria-haspopup="dialog">How it works</button></div></div></header>';
+    (page==='lifecycle.html'?'':'<button id="help" aria-haspopup="dialog">How it works</button>')+'</div></div></header>';
 }
 for (const page of Object.keys(pages)) {
   let html=readFileSync('src/'+page,'utf8');
@@ -46,3 +47,10 @@ for (const page of Object.keys(pages)) {
     (_,name) => './'+name+'?v='+hash(readFileSync('dist/'+name))+'"'));
 }
 writeFileSync('dist/.nojekyll','');
+
+// A static article, with the same navigation and no Wasm download on read.
+const guideHeader=header('lifecycle.html');
+const story=article(read('src/lifecycle.html'),wasm).replace('<!-- header -->',guideHeader);
+copyFileSync('src/lifecycle.css','dist/lifecycle.css');
+writeFileSync('dist/lifecycle.html', story.replace(/\.\/(style.css|lifecycle.css|mark.svg)"/g,
+  (_,name) => './'+name+'?v='+hash(readFileSync('dist/'+name))+'"'));

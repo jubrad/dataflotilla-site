@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Follow one SQL query from the browser editor through WebAssembly and Differential Dataflow to a live result.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+<title>Life of a query · Dataflotilla</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./lifecycle.css">
+</head>
+<body>
+<!-- header -->
+<main class="story">
+<p class="tag">Under the hood &nbsp; / &nbsp; Flow lab</p>
+<h1>Life of a query</h1>
+<p class="lead">An order goes from two units to three. Its total changes from 10 to 15. What runs once, and what runs again?</p>
+<nav class="route" aria-label="Query stages">
+<a href="#request">01 <b>Submit</b></a><a href="#plan">02 <b>Compile</b></a><a href="#runtime">03 <b>Install</b></a><a href="#change">04 <b>Update</b></a><a href="#result">05 <b>Read</b></a>
+</nav>
+<p>This trace comes from the WebAssembly engine shipped with the <a href="./lab.html#sql">Flow lab</a>. Open the examples to see the actual messages and graph. You can read this page without starting the engine.</p>
+<section id="request">
+<span class="tag">01 &nbsp; / &nbsp; Browser</span>
+<h2>Submit the question</h2>
+<p>Choose <strong>SQL</strong> and <strong>Line totals</strong>. Each order has an ID, a quantity and a price. Keep orders with at least two units and multiply quantity by price.</p>
+<pre><code><!-- trace:sql --></code></pre>
+<p><strong>Run flow</strong> sends two things to a dedicated Web Worker. The request describes the available tables and the computation. The initial changes supply the rows. Separating the two lets us send just the changes on subsequent steps.</p>
+<details><summary>Request · code and schemas</summary><pre><code><!-- trace:request --></code></pre></details>
+<details><summary>Initial changes · one copy of each input row</summary><pre><code><!-- trace:initial --></code></pre></details>
+</section>
+<section id="plan">
+<span class="tag">02 &nbsp; / &nbsp; DD Toolkit</span>
+<h2>Turn names into operations</h2>
+<p>The worker calls <code>installFlow(request)</code>. The JavaScript adapter encodes the request as JSON and passes it to Rust running in Wasm. The compiler uses the schema to resolve names and check types. In this query, <code>units</code> is the second integer in an order.</p>
+<pre class="tree" aria-label="Relational plan in reading order">orders (id, units, price)
+  → keep units &gt; 1
+  → emit (id, units × price)</pre>
+<p>That sketch shows the internal relational plan in reading order. The compiler simplifies the plan and lowers it to Differential Dataflow IR, or <strong>DDIR</strong>. This is the graph the runtime can execute. In the source below, look for <code>input 0</code>, <code>filter</code> and <code>map</code>. The longer expressions also handle nullable values.</p>
+<details><summary>Generated DDIR · full graph</summary><pre><code><!-- trace:source --></code></pre></details>
+<p>Rust and Python in the lab are builder expressions. The browser turns them into a structured request that reaches the same relational compiler. Handwritten DDIR enters at the graph stage. The lab adds input declarations for named sources.</p>
+<details><summary>Python builder · request code</summary><pre><code><!-- trace:pipeline --></code></pre></details>
+<details><summary>Handwritten DDIR · after input binding</summary><pre><code><!-- trace:ddir --></code></pre></details>
+</section>
+<section id="runtime">
+<span class="tag">03 &nbsp; / &nbsp; WebAssembly</span>
+<h2>Install the graph once</h2>
+<p>The runtime checks the input shapes and prepares the graph. The physical decision here is simple. One Timely worker inside this tab executes the graph. There is no remote scheduler, network exchange or object store. Timely schedules operators as work becomes available.</p>
+<p>Both <code>orders</code> and <code>fees</code> were available, but only <code>orders</code> fills a slot. The reply also tells the lab how to label the result. The graph exports errors separately so a failing calculation can withhold its rows.</p>
+<details><summary>Install reply · bindings, columns and outputs</summary><pre><code><!-- trace:ports --></code></pre></details>
+<p>The worker calls <code>advanceFlow(initial)</code>. Order 1 passes the filter and produces <code>[1, 10]</code>. Order 3 has just one unit, so it never reaches the result.</p>
+</section>
+<section id="change">
+<span class="tag">04 &nbsp; / &nbsp; Differential Dataflow</span>
+<h2>Change one order</h2>
+<p>Select <strong>Step</strong>. The browser sends the old and new versions of order 1 together in one call to <code>advanceFlow(changes)</code>. A signed weight says how many copies to remove or add.</p>
+<div class="delta" aria-label="Order 1 at the next epoch">
+<div><b>−1</b><span>2 units × 5</span><strong>Remove 10</strong></div>
+<div><b>+1</b><span>3 units × 5</span><strong>Add 15</strong></div>
+</div>
+<details><summary>Step message · two signed rows</summary><pre><code><!-- trace:changes --></code></pre></details>
+<p>Both changes pass through the installed filter and multiplication. Timely tracks outstanding work. Once the output frontier passes this step, no more changes for it can arrive. The reader can see the replacement as a single completed update.</p>
+</section>
+<section id="result">
+<span class="tag">05 &nbsp; / &nbsp; Browser</span>
+<h2>Read the new answer</h2>
+<p>The graph processes changes incrementally. The lab requests a full result snapshot after each step, then compares row weights in JavaScript to display the changes. Orders 2 and 4 appear in both snapshots. Neither belongs in the change list.</p>
+<details><summary>First result snapshot</summary><pre><code><!-- trace:first --></code></pre></details>
+<details><summary>Result after one step</summary><pre><code><!-- trace:second --></code></pre></details>
+<p>Try changing the filter to <code>units &gt; 2</code> and running the flow again from a fresh page. Order 1 starts outside the result. What change should you see when it crosses the threshold?</p>
+<a class="launch" href="./lab.html#sql">Open the SQL example →</a>
+</section>
+</main>
+</body>
+</html>

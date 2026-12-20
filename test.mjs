@@ -164,6 +164,18 @@ try {
     await checkLab(page,shot);
     await page.setViewportSize({width:1280,height:720});
     await checkLanguageSwitch(page,base,shot);
+    await page.click('#help');
+    assert.equal(await page.locator('#directions a[href="./lifecycle.html"]').count(),1);
+    await page.goto(new URL('lifecycle.html',base).href);
+    assert.equal(await page.locator('.story section').count(),5);
+    assert.match(await page.locator('#plan details').first().textContent(),/output "result"/);
+    const results=await page.locator('#result code').evaluateAll(nodes=>nodes.slice(0,2).map(n=>JSON.parse(n.textContent)));
+    assert.deepEqual(results.map(r=>r.result.map(row=>row.values)),[[[1,10],[2,12],[4,12]],[[1,15],[2,12],[4,12]]]);
+    for (const width of [1280,375]) {
+      await page.setViewportSize({width,height:800});
+      await page.locator('details').evaluateAll(ds=>ds.forEach(d=>d.open=true));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
     console.log('Passed Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);

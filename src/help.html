@@ -4,6 +4,7 @@
 <p>A live view keeps the answer to a query up to date. Change one input and the running dataflow sends just the changes to the result.</p>
 <div class="walk"><span>Input<small>2 → 3 units</small></span>→<span>Dataflow<small>units × 5</small></span>→<span>Output<small>−1 × 10<br>+1 × 15</small></span></div>
 <p>At 5 per unit, the old total of 10 disappears and 15 takes its place. A weight of <strong>−1</strong> removes one copy of a row. <strong>+1</strong> adds one. An epoch groups changes that belong together.</p>
+<p><a href="./lifecycle.html" target="_blank" rel="noopener">Life of a query ↗</a> · Follow one order from SQL to a live result in Wasm.</p>
 <!-- page-guide -->
 <details><summary>What runs in the browser?</summary>
 <p>DD Toolkit compiles a query into Differential Dataflow IR (DDIR), a description of the operators and how they connect. Handwritten DDIR goes straight to the runtime. A WebAssembly worker keeps the dataflow running and feeds it changed rows as time advances.</p>
