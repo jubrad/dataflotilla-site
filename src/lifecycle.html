@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Follow one SQL query from the browser editor through WebAssembly and Differential Dataflow to a live result.">
+<meta name="description" content="See how Dataflotilla compiles a query and keeps its answer up to date. Follow one order through a working example in the Flow lab.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
 <title>Life of a query · Dataflotilla</title>
 <link rel="icon" href="./mark.svg">
@@ -16,9 +16,9 @@
 <div id="surface">
   <div class="chart">
     <div class="intro-copy">
-      <p class="bearing">Flow lab &nbsp; / &nbsp; Under the hood</p>
+      <p class="bearing">Dataflotilla &nbsp; / &nbsp; How it works</p>
       <h1>Life of a query</h1>
-      <p class="lead">An order goes from two units to three. Its total changes from 10 to 15. Dive below the surface to see what runs once and what runs again.</p>
+      <p class="lead">A customer adds one more item to an order. How does the total change from 10 to 15 without running the whole query again?</p>
       <nav class="route" aria-label="Query stages">
         <a href="#request">Submit</a><a href="#plan">Compile</a><a href="#runtime">Install</a><a href="#change">Update</a><a href="#result">Read</a>
       </nav>
@@ -35,60 +35,70 @@
   <span class="water" aria-hidden="true"></span>
   <span class="pin">01</span>
   <div class="copy">
-    <p class="bearing">Browser &nbsp; / &nbsp; SQL frontend</p>
-    <h2>Submit the question</h2>
-    <p>In the <a href="./lab.html#sql">Flow lab</a>, choose <strong>SQL</strong> and <strong>Line totals</strong>. Keep orders with at least two units and multiply quantity by price.</p>
+    <p class="bearing">Submission &nbsp; / &nbsp; SQL</p>
+    <h2>Ask for line totals</h2>
+    <p>Suppose you want to see the total for every order with at least two items. Each row in <code>orders</code> gives you the order ID, the number of units and the price per unit.</p>
     <pre><code><!-- trace:sql --></code></pre>
-    <p><strong>Run flow</strong> sends the code and table schemas to a Web Worker. It sends the initial rows separately. Later steps can supply just the changes.</p>
-    <details><summary>Request · code and schemas</summary><pre><code><!-- trace:request --></code></pre></details>
-    <details><summary>Initial changes · one copy of each row</summary><pre><code><!-- trace:initial --></code></pre></details>
+    <p>The same SQL can power a report or a live order screen. For the report, the application asks for a one-shot query. For the screen, it asks Dataflotilla to keep the answer up to date.</p>
+    <p>To try the live version, <a href="./lab.html#sql" target="_blank" rel="noopener">open Line totals in the Flow lab ↗</a>. The lab runs Dataflotilla in your browser using WebAssembly (Wasm).</p>
   </div>
   <div class="visual">
-    <p class="bearing">Inside the worker</p>
-    <h3>The bound Program</h3>
-    <p><code>installFlow(request)</code> passes JSON to Rust in Wasm. The SQL frontend resolves names, checks types and builds DD Toolkit’s internal <strong>Program</strong>.</p>
+    <p class="bearing">Flow lab &nbsp; / &nbsp; Line totals</p>
+    <h3>What does the compiler see?</h3>
+    <p>The lab sends the SQL along with the table definitions. The compiler uses those definitions to look up columns and check their types. It records the steps in an internal tree called <strong>Program</strong>.</p>
     <div class="tree" role="group" aria-label="Bound Program, read from the input up">
       <div><b>Project</b><span>Field(0), Field(1) × Field(2)</span></div>
       <div><b>Filter</b><span>Field(1) &gt; 1 → Bool</span></div>
       <div><b>Input</b><span>orders(id, units, price)</span></div>
     </div>
-    <p>Read up from <strong>Input</strong>. Fields start at zero, so <code>Field(1)</code> means units. The output has two integer columns, <code>id</code> and <code>total</code>.</p>
-    <details id="program"><summary>Bound Program · full compiler JSON</summary><pre><code><!-- trace:program --></code></pre></details>
+    <p>Read from the bottom up. Counting from zero, <code>Field(1)</code> is <code>units</code>. The filter checks that value. The projection keeps the ID and multiplies units by price to get <code>total</code>.</p>
+    <details><summary>What the lab sends to installFlow</summary><pre><code><!-- trace:request --></code></pre></details>
+    <details id="program"><summary>What the compiler builds · Program</summary><pre><code><!-- trace:program --></code></pre></details>
   </div>
 </section>
 <section id="plan">
   <span class="water" aria-hidden="true"></span>
   <span class="pin">02</span>
   <div class="copy">
-    <p class="bearing">DD Toolkit &nbsp; / &nbsp; Compiler</p>
-    <h2>Compile the graph</h2>
-    <p>The optimizer can simplify the relational tree. For Line totals the logical and optimized <code>Program</code> are identical. The compiler lowers the tree to Differential Dataflow IR, or <strong>DDIR</strong>.</p>
-    <p>Find <code>input 0</code>, <code>filter</code> and <code>map</code> in the generated graph. The longer expressions handle nullable values.</p>
-    <details><summary>Generated DDIR · full graph</summary><pre><code><!-- trace:source --></code></pre></details>
+    <p class="bearing">Compilation &nbsp; / &nbsp; DD Toolkit</p>
+    <h2>Turn the query into a graph</h2>
+    <p>The compiler in DD Toolkit looks for ways to simplify the <code>Program</code>. It then connects the operations into a graph, written in <strong>DDIR</strong> (Differential Dataflow Intermediate Representation).</p>
+    <p>For Line totals, the optimizer leaves the tree as it is. A <code>filter</code> checks <code>units &gt; 1</code>. A <code>map</code> turns each surviving order into a pair of values, <code>(id, total)</code>. These operations can process the first batch of orders and any changes that follow.</p>
+    <details><summary>See the generated DDIR</summary><pre><code><!-- trace:source --></code></pre></details>
+    <details><summary>Would a one-shot query do the same work?</summary>
+      <p>That depends on the physical plan, which decides how to read and process the data. For example, a one-shot query with a suitable index can start with just the rows that might match. Our live query keeps the filter in the graph because a future edit can make an order qualify.</p>
+    </details>
+    <details><summary>Where do Rust, Python and handwritten DDIR fit?</summary>
+      <p>The lab translates Rust and Python builder expressions into requests that also produce a <code>Program</code>. If you write DDIR yourself, you supply the graph directly.</p>
+      <p>Here’s the request for the Python version of Line totals.</p>
+      <pre><code><!-- trace:pipeline --></code></pre>
+      <p>Here’s the handwritten version after the lab adds the input declaration.</p>
+      <pre><code><!-- trace:ddir --></code></pre>
+    </details>
   </div>
   <div class="visual">
-    <p class="bearing">Other ways in</p>
-    <h3>Where the frontends meet</h3>
-    <div class="flow"><span>SQL · Rust · Python</span><i>↓</i><span>Program</span><i>↓</i><span>DDIR</span></div>
-    <p>The lab translates Rust and Python builders into structured requests for the same compiler. Handwritten DDIR joins at the graph. The lab adds the input declarations.</p>
-    <details><summary>Python builder · request code</summary><pre><code><!-- trace:pipeline --></code></pre></details>
-    <details><summary>Handwritten DDIR · bound inputs</summary><pre><code><!-- trace:ddir --></code></pre></details>
+    <p class="bearing">Flow lab &nbsp; / &nbsp; View DDIR</p>
+    <h3>Where did the table name go?</h3>
+    <p>Choose <strong>View DDIR</strong> in the lab. Where the SQL says <code>FROM orders</code>, the graph says <code>input 0</code>.</p>
+    <div class="flow"><span>orders</span><i>↓</i><span>input 0</span><i>↓</i><span>filter</span><i>↓</i><span>map</span></div>
+    <p>The plan pairs each numbered input with a table name. That pairing is called a <strong>binding</strong>. Here, input 0 receives whole rows from <code>orders</code>. The lab also shows a <code>fees</code> table, but changing a fee can’t affect this query.</p>
+    <details><summary>See the binding and output columns</summary><pre><code><!-- trace:ports --></code></pre></details>
   </div>
 </section>
 <section id="runtime">
   <span class="water" aria-hidden="true"></span>
   <span class="pin">03</span>
   <div class="copy">
-    <p class="bearing">WebAssembly &nbsp; / &nbsp; Timely</p>
-    <h2>Install the graph once</h2>
-    <p>The runtime checks input shapes and installs the graph on one Timely worker inside this tab. Timely schedules operators as work arrives. There’s no remote scheduler or object store here.</p>
-    <p>Both <code>orders</code> and <code>fees</code> were available. Only <code>orders</code> fills a slot. The reply tells the lab how to label the result. A separate error stream lets the reader withhold rows if a calculation fails.</p>
-    <details><summary>Install reply · bindings, columns and outputs</summary><pre><code><!-- trace:ports --></code></pre></details>
+    <p class="bearing">Execution &nbsp; / &nbsp; Timely Dataflow</p>
+    <h2>Run the first batch</h2>
+    <p>A graph can run on a single worker or split the work across several. The runtime checks the input types and <strong>installs</strong> the graph by setting up its operations on those workers. Timely Dataflow schedules the operations as work arrives.</p>
+    <p>The workers first need the orders that already exist. A service can read those rows from a snapshot in Dataflotilla’s storage layer, called Persist, and then follow changes from that point onward.</p>
+    <p>Once the first answer is ready, the live graph stays in place. The next order can go straight to the filter.</p>
   </div>
   <div class="visual">
-    <p class="bearing">First input batch</p>
+    <p class="bearing">Flow lab &nbsp; / &nbsp; Initial rows</p>
     <h3>Which orders pass?</h3>
-    <p>The worker calls <code>advanceFlow(initial)</code>. Follow each row through the filter and multiplication.</p>
+    <p>The lab keeps four orders in memory and runs the graph on one worker in this tab. It calls <code>advanceFlow</code> to send in the starting rows.</p>
     <table class="rows" aria-label="First input batch and resulting totals">
       <thead><tr><th>Order</th><th>Units × price</th><th>Total</th></tr></thead>
       <tbody>
@@ -98,51 +108,64 @@
         <tr><td>4</td><td>3 × 4</td><td><strong>12</strong></td></tr>
       </tbody>
     </table>
+    <p>Order 3 has only one unit. That leaves three rows in <strong>Live result</strong>, including <code>(1, 10)</code> for our customer.</p>
+    <details><summary>See the initial batch</summary><pre><code><!-- trace:initial --></code></pre></details>
   </div>
 </section>
 <section id="change">
   <span class="water" aria-hidden="true"></span>
   <span class="pin">04</span>
   <div class="copy">
-    <p class="bearing">Differential Dataflow &nbsp; / &nbsp; Updates</p>
+    <p class="bearing">Updates &nbsp; / &nbsp; Differential Dataflow</p>
     <h2>Change one order</h2>
-    <p>Select <strong>Step</strong>. The browser sends both versions of order 1 in one call to <code>advanceFlow(changes)</code>. Each signed weight tells the graph how many copies to remove or add.</p>
-    <details><summary>Step message · two signed rows</summary><pre><code><!-- trace:changes --></code></pre></details>
-    <p>Both changes pass through the installed filter and multiplication. Timely tracks outstanding work. Once the output frontier passes this step, no more changes for it can arrive.</p>
+    <p>Our customer adds a third item. The price is still 5. What happens to the old total of 10?</p>
+    <p>Differential Dataflow represents an edit as two changes at the same logical time. A weight of <strong>−1</strong> removes one copy of the old row. A weight of <strong>+1</strong> adds one copy of the new row.</p>
+    <p>Both versions pass the filter, so the graph applies the multiplication to both. The weights carry through to the output. That’s how the graph knows to remove the old total as it adds the new one.</p>
+    <details><summary>How do we know the update is complete?</summary>
+      <p>Timely tracks which times could still receive changes. That boundary is called a <strong>frontier</strong>. Once every output’s frontier passes the time of this edit, the reader knows it has both halves of the update.</p>
+    </details>
   </div>
   <div class="visual">
-    <p class="bearing">One completed step</p>
+    <p class="bearing">Flow lab &nbsp; / &nbsp; Step 1</p>
     <h3>Two changes, one replacement</h3>
-    <div class="delta" aria-label="Order 1 at the next epoch">
+    <p>Press <strong>Step</strong> once. The lab sends both versions of order 1 to the running graph in a single call to <code>advanceFlow</code>.</p>
+    <div class="delta" aria-label="Changes to the total for order 1">
       <div><b>−1</b><span>2 units × 5</span><strong>Remove 10</strong></div>
       <div><b>+1</b><span>3 units × 5</span><strong>Add 15</strong></div>
     </div>
-    <p>Orders 2 and 4 still contribute 12 apiece. Neither has to pass through the graph again.</p>
+    <p>Orders 2 and 4 still cost 12 each. Neither goes through the filter or multiplication again.</p>
+    <details><summary>See the two input changes</summary><pre><code><!-- trace:changes --></code></pre></details>
   </div>
 </section>
 <section id="result">
   <span class="water" aria-hidden="true"></span>
   <span class="pin">05</span>
   <div class="copy">
-    <p class="bearing">Result stream &nbsp; / &nbsp; Browser</p>
+    <p class="bearing">Serving &nbsp; / &nbsp; Snapshots and changes</p>
     <h2>Read the new answer</h2>
-    <p>The graph processes changes incrementally. The lab reads a full snapshot after each step and compares row weights in JavaScript. Only the first pair of <code>id</code> and <code>total</code> changes.</p>
+    <p>If you open the order screen now, you need all three totals. That’s a <strong>snapshot</strong>. If you’ve had it open all along, you only need the change to order 1. A <strong>subscription</strong> delivers changes as they happen.</p>
+    <p>For a durable dataflow, Dataflotilla saves each batch of output changes in Persist together with the position it reached in the input. That lets the serving layer tell you whether the screen has caught up with the customer’s latest edit.</p>
+    <details><summary>What if the multiplication overflows?</summary>
+      <p>The SQL compiler gives this graph two outputs, <code>result</code> and <code>errors</code>. If a total is too large to fit in an integer, the graph withholds the result rows. The lab checks <code>errors</code> for the same step so it can tell a failed calculation from a query that matched no orders.</p>
+    </details>
+  </div>
+  <div class="visual">
+    <p class="bearing">Flow lab &nbsp; / &nbsp; Live result</p>
+    <h3>Only order 1 changed</h3>
+    <p>With just three rows, the lab can ask the worker for a fresh snapshot after each step. Each pair below shows an order ID and its total.</p>
     <div class="snapshots" aria-label="Results as pairs of order ID and total">
       <div><b>Before</b><span><!-- trace:beforeRows --></span></div>
       <div><b>After</b><span><!-- trace:afterRows --></span></div>
     </div>
+    <p>The browser compares these snapshots to fill the <strong>Changes</strong> panel. The graph processed only the edit. The screen shows the whole answer.</p>
     <details><summary>First result snapshot</summary><pre><code><!-- trace:first --></code></pre></details>
     <details><summary>Result after one step</summary><pre><code><!-- trace:second --></code></pre></details>
-  </div>
-  <div class="visual">
-    <p class="bearing">Try it yourself</p>
-    <h3>What if the filter changes?</h3>
-    <p>Change the filter to <code>units &gt; 2</code> and run the flow on a fresh page. Order 1 starts outside the result. What should you see when it crosses the threshold?</p>
-    <a class="launch" href="./lab.html#sql">Open the SQL example →</a>
+    <p><strong>Try it.</strong> Change the filter to <code>units &gt; 2</code>, choose <strong>Reset data</strong>, then press <strong>Step</strong>. Order 1 now crosses the threshold. Why do you see just one addition?</p>
+    <a class="launch" href="./lab.html#sql">Open Line totals →</a>
   </div>
 </section>
 <div class="bottom">
-  <p>Messages and DDIR captured from the Flow lab’s WebAssembly engine. The bound Program was captured separately with DD Toolkit and checked against the same graph.</p>
+  <p>We ran Line totals with the lab’s Wasm engine to capture the messages, graph and results. We captured Program with DD Toolkit and checked that it produces the same graph.</p>
   <a href="#surface">↑ Back to the surface</a>
 </div>
 </div>

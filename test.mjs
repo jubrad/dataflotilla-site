@@ -173,7 +173,11 @@ try {
     assert.equal(filter.input.Input.columns[filter.predicate.op.Binary[1].op.Field].name,'units');
     assert.deepEqual(program.columns,[{name:'id',ty:'Int'},{name:'total',ty:'Int'}]);
     assert.match(await page.locator('#plan details').first().textContent(),/output "result"/);
-    const results=await page.locator('#result details code').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.textContent)));
+    const ports=JSON.parse(await page.locator('#plan .visual details code').textContent());
+    assert.deepEqual(ports.bindings,['orders']);
+    assert.deepEqual(ports.columns,program.columns);
+    assert.deepEqual(ports.outputs.sort(),['errors','result']);
+    const results=await page.locator('#result details pre code').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.textContent)));
     assert.deepEqual(results.map(r=>r.result.map(row=>row.values)),[[[1,10],[2,12],[4,12]],[[1,15],[2,12],[4,12]]]);
     assert.deepEqual(await page.locator('.snapshots span').allTextContents(),
       results.map(s=>s.result.map(r=>'('+r.values.join(', ')+')').join('  ')));
@@ -202,6 +206,20 @@ try {
     assert.ok(await page.locator('#plan h2').evaluate(h=>h.getBoundingClientRect().top<innerHeight));
     await page.click('.bottom a');
     assert.ok(await page.locator('h1').evaluate(h=>h.getBoundingClientRect().top>=0));
+    // Follow the article's last exercise from an already stepped live query.
+    await page.click('#result .launch');
+    await page.waitForSelector('#step:enabled');
+    await page.click('#step');
+    await page.waitForSelector('#inputs tr.touched');
+    await page.click('.cm-content');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('SELECT id, units * price AS total FROM orders WHERE units > 2');
+    await page.click('#restart');
+    await page.waitForSelector('#step:enabled');
+    assert.equal(await page.locator('#rows tbody tr').count(),2);
+    await page.click('#step');
+    await page.waitForSelector('#inputs tr.touched');
+    assert.deepEqual(await page.locator('#changes tbody td').allTextContents(),['＋1','1 · 15']);
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
     console.log('Passed Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
