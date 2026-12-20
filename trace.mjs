@@ -22,6 +22,62 @@ export function trace(wasm) {
   } finally { db.close(); }
 }
 
+// Line totals is a pinned example. Read the actual field numbers, types and
+// operations so the short views and their full sources stay in sync.
+function programTree(program) {
+  const project=program.root.Project;
+  const filter=project.input.Filter;
+  const input=filter.input.Input;
+  const fields=cols=>cols.map(c=>c.name+' '+c.ty).join(', ');
+  const expr=({op})=>{
+    if ('Field' in op) return 'Field('+op.Field+')';
+    if ('Literal' in op) return String(op.Literal);
+    const [operator,left,right]=op.Binary;
+    return expr(left)+' '+operator+' '+expr(right);
+  };
+  return [
+    'Project',
+    ...project.expressions.map((e,i)=>'  '+program.columns[i].name+' = '+expr(e)+' → '+e.ty),
+    '└─ Filter',
+    '     '+expr(filter.predicate)+' → '+filter.predicate.ty,
+    '   └─ Input '+input.table,
+    '      '+fields(input.columns),
+  ].join('\n');
+}
+
+function graphOutline(source) {
+  // Keep the top-level operators and bindings. Omit the helpers and the
+  // bodies of generated scalar expressions, including nested parentheses.
+  return source.split('\n').filter(line=>/^(let |output )/.test(line))
+    .map(line=>line.replace(/(filter|map)\(.*?\)(?= \||;)/g,'$1(…)'))
+    .join('\n');
+}
+
+// Keep an entire weighted row on one line, even inside a larger batch.
+function compactJson(value,indent='',prefix=0) {
+  const inline=JSON.stringify(value);
+  if (inline.length+indent.length+prefix<=36 || typeof value!=='object') return inline;
+  const pad=indent+'  ';
+  const list=Array.isArray(value);
+  const lines=Object.entries(value).map(([key,v])=>{
+    const label=list?'':JSON.stringify(key)+': ';
+    return pad+label+compactJson(v,pad,label.length);
+  });
+  return (list?'[':'{')+'\n'+lines.join(',\n')+'\n'+indent+(list?']':'}');
+}
+
+const escapeHtml=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+
+function highlight(text) {
+  const safe=escapeHtml(text);
+  return safe.replace(/--[^\n]*|"(?:\\.|[^"\\])*"|\b(?:SELECT|AS|FROM|WHERE|Project|Filter|Input|let|input|output|filter|map|call|distinct|func|enum)\b|-?\b\d+\b/g,
+    (token,i,s)=>{
+      if (token.startsWith('--')) return '<span class="comment">'+token+'</span>';
+      if (token.startsWith('"')) return s[i+token.length]===':' ? token : '<span class="string">'+token+'</span>';
+      return /^[A-Za-z]/.test(token) ? '<b>'+token+'</b>' : '<span class="number">'+token+'</span>';
+    });
+}
+
 export function article(template, wasm) {
   const data=trace(wasm);
   const {source,...ports}=data.plan;
@@ -34,7 +90,7 @@ export function article(template, wasm) {
   const rows=snapshot=>snapshot.result.map(row=>'('+row.values.join(', ')+')').join('  ');
   const examplesByName={
     beforeRows:rows(data.first), afterRows:rows(data.second),
-    program:fixture.logical,
+    program:fixture.logical, tree:programTree(fixture.logical), outline:graphOutline(source),
     sql:data.spec.code.sql, request:data.spec, ports, source,
     first:data.first, second:data.second, initial:data.initial, changes:data.changes,
     pipeline:request('python',examples.python[0][1]).code,
@@ -43,7 +99,7 @@ export function article(template, wasm) {
   return template.replace(/<!-- trace:(\w+) -->/g,(_,key)=>{
     const v=examplesByName[key];
     if (v===undefined) throw Error('Unknown example: '+key);
-    const text=typeof v==='string'?v.trim():JSON.stringify(v,null,2);
-    return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    const text=typeof v==='string'?v.trim():compactJson(v);
+    return key.endsWith('Rows') ? escapeHtml(text) : highlight(text);
   });
 }

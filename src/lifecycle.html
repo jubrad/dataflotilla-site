@@ -38,22 +38,34 @@
     <p class="bearing">Submission &nbsp; / &nbsp; SQL</p>
     <h2>Ask for line totals</h2>
     <p>Suppose you want to see the total for every order with at least two items. Each row in <code>orders</code> gives you the order ID, the number of units and the price per unit.</p>
-    <pre><code><!-- trace:sql --></code></pre>
+    <figure class="trace" id="submission">
+      <figcaption>installFlow
+        <span class="formats" role="group" aria-label="installFlow format">
+          <label><input type="radio" name="submission" value="sql" checked>SQL</label>
+          <label><input type="radio" name="submission" value="request">Request</label>
+        </span>
+      </figcaption>
+      <pre><code><!-- trace:sql --></code></pre>
+      <pre tabindex="0" aria-label="installFlow · Request"><code><!-- trace:request --></code></pre>
+    </figure>
     <p>The same SQL can power a report or a live order screen. For the report, the application asks for a one-shot query. For the screen, it asks Dataflotilla to keep the answer up to date.</p>
-    <p>To try the live version, <a href="./lab.html#sql" target="_blank" rel="noopener">open Line totals in the Flow lab ↗</a>. The lab runs Dataflotilla in your browser using WebAssembly (Wasm).</p>
+    <p>Choose <strong>Request</strong> to see the table definitions that accompany this SQL. To try the live version, <a href="./lab.html#sql" target="_blank" rel="noopener">open Line totals in the Flow lab ↗</a>. The lab runs Dataflotilla in your browser using WebAssembly (Wasm).</p>
   </div>
   <div class="visual">
     <p class="bearing">Flow lab &nbsp; / &nbsp; Line totals</p>
     <h3>What does the compiler see?</h3>
     <p>The lab sends the SQL along with the table definitions. The compiler uses those definitions to look up columns and check their types. It records the steps in an internal tree called <strong>Program</strong>.</p>
-    <div class="tree" role="group" aria-label="Bound Program, read from the input up">
-      <div><b>Project</b><span>Field(0), Field(1) × Field(2)</span></div>
-      <div><b>Filter</b><span>Field(1) &gt; 1 → Bool</span></div>
-      <div><b>Input</b><span>orders(id, units, price)</span></div>
-    </div>
+    <figure class="trace" id="program">
+      <figcaption>Program
+        <span class="formats" role="group" aria-label="Program format">
+          <label><input type="radio" name="program" value="tree" checked>Tree</label>
+          <label><input type="radio" name="program" value="program">JSON</label>
+        </span>
+      </figcaption>
+      <pre><code><!-- trace:tree --></code></pre>
+      <pre tabindex="0" aria-label="Program · JSON"><code><!-- trace:program --></code></pre>
+    </figure>
     <p>Read from the bottom up. Counting from zero, <code>Field(1)</code> is <code>units</code>. The filter checks that value. The projection keeps the ID and multiplies units by price to get <code>total</code>.</p>
-    <details><summary>What the lab sends to installFlow</summary><pre><code><!-- trace:request --></code></pre></details>
-    <details id="program"><summary>What the compiler builds · Program</summary><pre><code><!-- trace:program --></code></pre></details>
   </div>
 </section>
 <section id="plan">
@@ -64,7 +76,17 @@
     <h2>Turn the query into a graph</h2>
     <p>The compiler in DD Toolkit looks for ways to simplify the <code>Program</code>. It then connects the operations into a graph, written in <strong>DDIR</strong> (Differential Dataflow Intermediate Representation).</p>
     <p>For Line totals, the optimizer leaves the tree as it is. A <code>filter</code> checks <code>units &gt; 1</code>. A <code>map</code> turns each surviving order into a pair of values, <code>(id, total)</code>. These operations can process the first batch of orders and any changes that follow.</p>
-    <details><summary>See the generated DDIR</summary><pre><code><!-- trace:source --></code></pre></details>
+    <figure class="trace" id="generated">
+      <figcaption>Generated DDIR
+        <span class="formats" role="group" aria-label="Generated DDIR format">
+          <label><input type="radio" name="generated" value="outline" checked>Outline</label>
+          <label><input type="radio" name="generated" value="source">Source</label>
+        </span>
+      </figcaption>
+      <pre><code><!-- trace:outline --></code></pre>
+      <pre tabindex="0" aria-label="Generated DDIR · Source"><code><!-- trace:source --></code></pre>
+    </figure>
+    <p>Follow <code>t0</code> to <code>t2</code> for the totals. A second branch, <code>t1</code>, checks for overflow. The outline skips the helper functions and shortens expressions to <code>…</code>. Choose <strong>Source</strong> to see every operation.</p>
     <details><summary>Would a one-shot query do the same work?</summary>
       <p>That depends on the physical plan, which decides how to read and process the data. For example, a one-shot query with a suitable index can start with just the rows that might match. Our live query keeps the filter in the graph because a future edit can make an order qualify.</p>
     </details>
@@ -82,7 +104,10 @@
     <p>Choose <strong>View DDIR</strong> in the lab. Where the SQL says <code>FROM orders</code>, the graph says <code>input 0</code>.</p>
     <div class="flow"><span>orders</span><i>↓</i><span>input 0</span><i>↓</i><span>filter</span><i>↓</i><span>map</span></div>
     <p>The plan pairs each numbered input with a table name. That pairing is called a <strong>binding</strong>. Here, input 0 receives whole rows from <code>orders</code>. The lab also shows a <code>fees</code> table, but changing a fee can’t affect this query.</p>
-    <details><summary>See the binding and output columns</summary><pre><code><!-- trace:ports --></code></pre></details>
+    <figure class="trace" id="bindings">
+      <figcaption>Bindings and outputs</figcaption>
+      <pre><code><!-- trace:ports --></code></pre>
+    </figure>
   </div>
 </section>
 <section id="runtime">
@@ -93,12 +118,17 @@
     <h2>Run the first batch</h2>
     <p>A graph can run on a single worker or split the work across several. The runtime checks the input types and <strong>installs</strong> the graph by setting up its operations on those workers. Timely Dataflow schedules the operations as work arrives.</p>
     <p>The workers first need the orders that already exist. A service can read those rows from a snapshot in Dataflotilla’s storage layer, called Persist, and then follow changes from that point onward.</p>
+    <p>In the Flow lab, the starting rows come from memory. Each order lists <code>id</code>, <code>units</code> and <code>price</code>, in that order.</p>
+    <figure class="trace" id="initial">
+      <figcaption>advanceFlow · Initial batch</figcaption>
+      <pre><code><!-- trace:initial --></code></pre>
+    </figure>
     <p>Once the first answer is ready, the live graph stays in place. The next order can go straight to the filter.</p>
   </div>
   <div class="visual">
     <p class="bearing">Flow lab &nbsp; / &nbsp; Initial rows</p>
     <h3>Which orders pass?</h3>
-    <p>The lab keeps four orders in memory and runs the graph on one worker in this tab. It calls <code>advanceFlow</code> to send in the starting rows.</p>
+    <p>The lab runs the graph on one worker in this tab. It passes both tables to <code>advanceFlow</code>, which feeds only the four orders into this graph. Each <code>diff</code> of 1 adds a row.</p>
     <table class="rows" aria-label="First input batch and resulting totals">
       <thead><tr><th>Order</th><th>Units × price</th><th>Total</th></tr></thead>
       <tbody>
@@ -109,7 +139,10 @@
       </tbody>
     </table>
     <p>Order 3 has only one unit. That leaves three rows in <strong>Live result</strong>, including <code>(1, 10)</code> for our customer.</p>
-    <details><summary>See the initial batch</summary><pre><code><!-- trace:initial --></code></pre></details>
+    <figure class="trace" id="first">
+      <figcaption>First snapshot</figcaption>
+      <pre><code><!-- trace:first --></code></pre>
+    </figure>
   </div>
 </section>
 <section id="change">
@@ -129,12 +162,15 @@
     <p class="bearing">Flow lab &nbsp; / &nbsp; Step 1</p>
     <h3>Two changes, one replacement</h3>
     <p>Press <strong>Step</strong> once. The lab sends both versions of order 1 to the running graph in a single call to <code>advanceFlow</code>.</p>
+    <figure class="trace" id="changes">
+      <figcaption>advanceFlow · Edit</figcaption>
+      <pre><code><!-- trace:changes --></code></pre>
+    </figure>
     <div class="delta" aria-label="Changes to the total for order 1">
       <div><b>−1</b><span>2 units × 5</span><strong>Remove 10</strong></div>
       <div><b>+1</b><span>3 units × 5</span><strong>Add 15</strong></div>
     </div>
     <p>Orders 2 and 4 still cost 12 each. Neither goes through the filter or multiplication again.</p>
-    <details><summary>See the two input changes</summary><pre><code><!-- trace:changes --></code></pre></details>
   </div>
 </section>
 <section id="result">
@@ -145,6 +181,11 @@
     <h2>Read the new answer</h2>
     <p>If you open the order screen now, you need all three totals. That’s a <strong>snapshot</strong>. If you’ve had it open all along, you only need the change to order 1. A <strong>subscription</strong> delivers changes as they happen.</p>
     <p>For a durable dataflow, Dataflotilla saves each batch of output changes in Persist together with the position it reached in the input. That lets the serving layer tell you whether the screen has caught up with the customer’s latest edit.</p>
+    <p>Here’s the complete snapshot the lab gets back after the edit. Order 1 now appears once with a total of 15.</p>
+    <figure class="trace" id="second">
+      <figcaption>Snapshot after step 1</figcaption>
+      <pre><code><!-- trace:second --></code></pre>
+    </figure>
     <details><summary>What if the multiplication overflows?</summary>
       <p>The SQL compiler gives this graph two outputs, <code>result</code> and <code>errors</code>. If a total is too large to fit in an integer, the graph withholds the result rows. The lab checks <code>errors</code> for the same step so it can tell a failed calculation from a query that matched no orders.</p>
     </details>
@@ -152,14 +193,13 @@
   <div class="visual">
     <p class="bearing">Flow lab &nbsp; / &nbsp; Live result</p>
     <h3>Only order 1 changed</h3>
-    <p>With just three rows, the lab can ask the worker for a fresh snapshot after each step. Each pair below shows an order ID and its total.</p>
+    <p>Compare the two snapshots. Each pair shows an order ID and its total.</p>
     <div class="snapshots" aria-label="Results as pairs of order ID and total">
       <div><b>Before</b><span><!-- trace:beforeRows --></span></div>
       <div><b>After</b><span><!-- trace:afterRows --></span></div>
     </div>
-    <p>The browser compares these snapshots to fill the <strong>Changes</strong> panel. The graph processed only the edit. The screen shows the whole answer.</p>
-    <details><summary>First result snapshot</summary><pre><code><!-- trace:first --></code></pre></details>
-    <details><summary>Result after one step</summary><pre><code><!-- trace:second --></code></pre></details>
+    <p>The graph processed only the edit. The lab asks for the whole answer after each step and compares it with the previous snapshot to fill the <strong>Changes</strong> panel.</p>
+
     <p><strong>Try it.</strong> Change the filter to <code>units &gt; 2</code>, choose <strong>Reset data</strong>, then press <strong>Step</strong>. Order 1 now crosses the threshold. Why do you see just one addition?</p>
     <a class="launch" href="./lab.html#sql">Open Line totals →</a>
   </div>

@@ -106,7 +106,7 @@ body { display:block; height:auto }
 .story h3 { font-size:clamp(27px,2.45vw,33px) }
 .story section p:not(.bearing) { margin:14px 0 }
 .story section p:last-child { margin-bottom:0 }
-.story code,.story pre,.tree,.rows { font:500 .9em/1.55 var(--mono); overflow-wrap:anywhere }
+.story code,.story pre,.rows { font:500 .9em/1.55 var(--mono); overflow-wrap:anywhere }
 .story pre { background:#0f3436; color:#fff6e5; border-radius:12px; padding:16px 18px; white-space:pre-wrap; max-height:25rem; overflow:auto; tab-size:2 }
 .story pre code { font:inherit }
 .story details { border-top:1px solid #143a3b40; color:inherit }
@@ -117,9 +117,36 @@ body { display:block; height:auto }
 .story details[open] summary::after { content:'−' }
 .story summary:hover { text-decoration:underline; text-underline-offset:3px }
 .story details pre { margin:0 0 14px; background:#09262f }
-.tree,.rows { margin:18px 0; font-size:13px }
-.tree div { display:grid; grid-template-columns: 24% 1fr; gap:6px; align-items:center; padding:8px 0; border-bottom:1px solid #19483f29 }
-.tree b { color:#236757 }
+/* Short and full traces are generated from the same captured values. */
+.trace {
+  background:#092831; border:1px solid #7fcfb86b; border-radius:14px;
+  overflow:hidden; color:#f6fcf6; margin:18px 0; scroll-margin-top:30px;
+}
+.trace:last-child { margin-bottom:0 }
+.trace figcaption {
+  display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;
+  background:#113841; border-bottom:1px solid #b1eae321; padding:10px 14px;
+  font:650 13px/1.4 var(--mono); color:#a9e3dc;
+}
+.formats { display:inline-flex; gap:2px; background:#092831; border-radius:7px; padding:3px }
+.formats label { position:relative; cursor:pointer; border-radius:5px; padding:4px 9px; color:#c5e2df; font:600 12px/1.35 system-ui,sans-serif }
+.formats label:hover { color:white; background:#224950 }
+.formats label:has(:checked) { background:#ffe1af; color:#17383c }
+.formats label:has(:focus-visible) { outline:2px solid white; outline-offset:2px }
+.formats input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer }
+.trace:has(label:first-child :checked) pre:last-child,
+.trace:has(label:last-child :checked) pre:first-of-type { display:none }
+.story .trace pre {
+  background:none; border-radius:0; margin:0; padding:14px; color:#edf8f4;
+  font:500 13px/1.6 var(--mono); scrollbar-color:#7bb6af #092831;
+}
+.trace pre:focus-visible { outline-offset:-3px }
+.trace code b { color:#ffca87; font-weight:600 }
+.trace .number { color:#a9d9ff }
+.trace .string { color:#95ebc1 }
+.trace .comment { color:#a4bfba }
+.story details p { color:inherit; font-size:inherit }
+.rows { margin:18px 0; font-size:13px }
 .flow { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font:600 12px var(--mono); margin:18px 0 }
 .flow span { background:#164749; color:var(--paper); padding:8px; border-radius:6px }
 .flow i { font-style:normal; transform:rotate(-90deg) }
@@ -179,8 +206,11 @@ body { display:block; height:auto }
   .story { --inset:39px }
   .visual { padding:17px; font-size:14px }
   .story pre { padding:12px; font-size:12px }
-  .tree,.rows { font-size:12px }
-  .tree div { grid-template-columns:30% 1fr }
+  .rows,.story .trace pre { font-size:12px }
+  .story .trace pre { padding:10px; letter-spacing:-.02em }
+  .visual .trace { margin-inline:-8px }
+  .trace figcaption { font-size:12px; padding:9px 10px }
+  .formats label { padding:5px 7px }
   .flow { flex-direction:column }
   .flow i { transform:none }
   .delta div { flex-wrap:wrap; font-size:13px; padding:10px }

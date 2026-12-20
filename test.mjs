@@ -5,6 +5,8 @@ import {checkWorkspace} from './database.test.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {trace} from './trace.mjs';
 
 const base = new URL(process.env.DEMO_URL ?? 'http://127.0.0.1:8285/');
 const browser = await chromium.launch({channel:'chrome'});
@@ -168,16 +170,31 @@ try {
     assert.equal(await page.locator('#directions a[href="./lifecycle.html"]').count(),1);
     await page.goto(new URL('lifecycle.html',base).href);
     assert.equal(await page.locator('.story section').count(),5);
-    const program=JSON.parse(await page.locator('#request #program code').textContent());
+    const shown=id=>page.locator('#'+id+' pre:visible code');
+    const json=async id=>JSON.parse(await shown(id).innerText());
+    const capture=trace(readFileSync('vendor/sql.wasm.gz'));
+    const {source,...ports}=capture.plan;
+    const views=['submission','program','generated'];
+    const selectFormat=async (id,which)=>page.locator('#'+id+' input').nth(which).check();
+    for(const id of [...views,'bindings','initial','first','changes','second']){
+      assert.equal(await shown(id).count(),1,'Visible by default: '+id);
+    }
+    assert.equal(await shown('submission').innerText(),capture.spec.code.sql);
+    assert.match(await shown('program').innerText(),/total = Field\(1\) \* Field\(2\) → Int/);
+    assert.match(await shown('generated').innerText(),/input 0.*filter\(…\).*map\(…\).*output "result"/s);
+    for(const id of views) await selectFormat(id,1);
+    assert.deepEqual(await json('submission'),capture.spec);
+    assert.equal(await shown('generated').innerText(),source.trim());
+    const program=await json('program');
     const filter=program.root.Project.input.Filter;
     assert.equal(filter.input.Input.columns[filter.predicate.op.Binary[1].op.Field].name,'units');
     assert.deepEqual(program.columns,[{name:'id',ty:'Int'},{name:'total',ty:'Int'}]);
-    assert.match(await page.locator('#plan details').first().textContent(),/output "result"/);
-    const ports=JSON.parse(await page.locator('#plan .visual details code').textContent());
+    assert.deepEqual(await json('bindings'),ports);
     assert.deepEqual(ports.bindings,['orders']);
     assert.deepEqual(ports.columns,program.columns);
     assert.deepEqual(ports.outputs.sort(),['errors','result']);
-    const results=await page.locator('#result details pre code').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.textContent)));
+    for(const key of ['initial','first','changes','second']) assert.deepEqual(await json(key),capture[key]);
+    const results=[await json('first'),await json('second')];
     assert.deepEqual(results.map(r=>r.result.map(row=>row.values)),[[[1,10],[2,12],[4,12]],[[1,15],[2,12],[4,12]]]);
     assert.deepEqual(await page.locator('.snapshots span').allTextContents(),
       results.map(s=>s.result.map(r=>'('+r.values.join(', ')+')').join('  ')));
@@ -186,6 +203,7 @@ try {
     for (const width of [1280,820,375,320]) {
       await page.setViewportSize({width,height:800});
       for(const open of [false,true]){
+        for(const id of views) await selectFormat(id,Number(open));
         await page.locator('details').evaluateAll((ds,state)=>ds.forEach(d=>d.open=state),open);
         const stops=await page.locator('.story section').evaluateAll(nodes=>nodes.map(s=>{
           const pin=s.querySelector('.pin').getBoundingClientRect();
@@ -198,7 +216,7 @@ try {
           if(i)assert.ok(s.top>stops[i-1].top);
         }
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
-          [...document.querySelectorAll('.copy,.visual,.route')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+          [...document.querySelectorAll('.copy,.visual,.route,.trace,.trace pre')].every(el=>el.scrollWidth<=el.clientWidth+1)));
       }
     }
     await page.click('.route a[href="#plan"]');

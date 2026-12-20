@@ -2,7 +2,7 @@
 
 [Streaming challenges](https://jubrad.github.io/dataflotilla-site/) · [Flow lab](https://jubrad.github.io/dataflotilla-site/lab.html) · [Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/cafe.html)
 
-[Life of a query](https://jubrad.github.io/dataflotilla-site/lifecycle.html) explains how Dataflotilla keeps a query up to date. Each step follows one order through the Line totals example in the Flow lab. The site build runs the shipped engine to capture the messages and graph.
+[Life of a query](https://jubrad.github.io/dataflotilla-site/lifecycle.html) explains how Dataflotilla keeps a query up to date. Each step follows one order through the Line totals example in the Flow lab. Follow the SQL, bound [Program](https://jubrad.github.io/dataflotilla-site/lifecycle.html#program), [generated DDIR](https://jubrad.github.io/dataflotilla-site/lifecycle.html#generated), bindings, signed inputs and result snapshots inline. Switch to Request, JSON or Source for the full compiler inputs and outputs. The site build runs the shipped engine to capture the messages and graph.
 
 ## Write a dataflow
 
