@@ -19,7 +19,7 @@ export async function checkCluster(page,base) {
   await page.click('.site-nav a[href="./cluster.html"]');
   await atRest();
   assert.equal(page.workers().length,1);
-  assert.equal(await page.textContent('#ready'),'1 of 1 online');
+  assert.equal(await page.textContent('#ready'),'1 of 1 ready');
   assert.match(await page.textContent('.role'),/Scheduler · Sales · Units/);
   assert.match(await page.textContent('.share span'),/100%/);
   assert.equal(await page.textContent('#Sales .route'),'Read via Alpha');
@@ -31,8 +31,28 @@ export async function checkCluster(page,base) {
   const initialBeat=await page.locator('.node').evaluate(e=>e.classList.contains('beat'));
   await page.waitForFunction(beat=>document.querySelector('.node').classList.contains('beat')!==beat,initialBeat);
   assert.equal(await page.textContent('#Sales span'),'Lag 0 ms');
+  // Inspect every routing round, including cases where hydration takes
+  // only one input. Logged assignments are not a substitute for actual reads.
+  await page.evaluate(()=>{
+    window.samples=[];
+    new MutationObserver(()=>{
+      const nodes=[...document.querySelectorAll('.node')];
+      const readers=[...document.querySelectorAll('.views .route')].map(e=>e.textContent);
+      const owners=[...document.querySelectorAll('.views small')].map(e=>e.textContent.split('Owner ')[1]);
+      const count=parseInt(document.querySelector('#input').textContent);
+      for(const node of nodes){
+        const label=node.dataset.label;
+        const mode=node.dataset.mode;
+        if(mode==='hydrating'||mode==='joining'||mode==='ready'){
+          window.samples.push({label,mode,count,position:node.querySelector('.position').textContent,
+            heartbeat:node.querySelector('.pulse span').textContent,
+            progress:node.querySelector('progress').value,readers,owners});
+        }
+      }
+    }).observe(document.querySelector('#ready'),{childList:true});
+  });
   await page.click('#try');
-  await wait(()=>document.querySelector('#ready').textContent==='2 of 2 online');
+  await wait(()=>document.querySelector('#ready').textContent==='2 of 2 ready');
   await seen('Bravo took over Sales');
   await wait(()=>document.querySelector('#Sales .route').textContent==='Read via Alpha'&&
     document.querySelector('#Units .route').textContent==='Read via Bravo');
@@ -43,7 +63,7 @@ export async function checkCluster(page,base) {
     bars.reduce((sum,bar)=>sum+bar.value,0)===bars[0].max));
   await page.click('#feed');
   await page.click('#add');
-  await wait(()=>document.querySelector('#ready').textContent==='3 of 3 online');
+  await wait(()=>document.querySelector('#ready').textContent==='3 of 3 ready');
   await seen('Charlie took over Units');
   await atRest();
   await page.click('#next');
@@ -57,9 +77,9 @@ export async function checkCluster(page,base) {
   assert.equal(page.workers().length,2);
   assert.equal(await page.locator('.node small').filter({hasText:'r2'}).count(),2);
   await page.click('#add');
-  await wait(()=>document.querySelector('#ready').textContent==='3 of 3 online');
+  await wait(()=>document.querySelector('#ready').textContent==='3 of 3 ready');
   await page.click('#add');
-  await wait(()=>document.querySelector('#ready').textContent==='4 of 4 online');
+  await wait(()=>document.querySelector('#ready').textContent==='4 of 4 ready');
   // The fourth worker has no publication assignment. It still computes
   // both views, and the lab checks those results against the reference.
   const allCurrent=()=>wait(()=>[...document.querySelectorAll('.node .position')].every(el=>{
@@ -102,17 +122,24 @@ export async function checkCluster(page,base) {
   await atRest();
   // Lose all compute, keep appending, then replay the backlog with one node.
   // Resolve by label so a render hiding one button cannot shift the next.
-  for(const label of await page.locator('.node[data-mode="online"] strong').allTextContents())
+  for(const label of await page.locator('.node[data-mode="ready"] strong').allTextContents())
     await page.getByRole('button',{name:'Kill '+label,exact:true}).click();
-  await wait(()=>document.querySelector('#ready').textContent==='0 of 4 online');
+  await wait(()=>document.querySelector('#ready').textContent==='0 of 4 ready');
   assert.equal(await page.textContent('#status'),'Offline');
   const saved=await page.textContent('#Sales strong');
   const before=await currentOrder();
   await page.waitForFunction(n=>parseInt(document.querySelector('#input').textContent)>n,before);
   assert.equal(await page.textContent('#Sales strong'),saved);
   assert.match(await page.textContent('#Sales .route'),/^Last read via/);
-  await page.click('#feed');
+  const priorTerm=await page.textContent('#term');
   await page.locator('[data-op="restart"]').first().click();
+  await wait(()=>document.querySelector('#status').textContent==='Recovering'&&
+    document.querySelector('.node[data-mode="hydrating"] progress')?.value>0);
+  assert.equal(await page.textContent('#Sales strong'),saved);
+  assert.match(await page.textContent('#Sales .route'),/^Last read via/);
+  assert.equal(await page.textContent('#term'),priorTerm);
+  assert.match(await page.textContent('#Sales em'),/^Cached/);
+  await page.click('#feed');
   await atRest();
   const n=await currentOrder();
   let sales=0,units=0;
@@ -123,8 +150,19 @@ export async function checkCluster(page,base) {
   assert.equal(await page.textContent('#Sales strong'),'$'+sales);
   assert.equal(await page.textContent('#Units strong'),String(units));
   assert.match(await page.textContent('#check'),new RegExp('✓ '+n*2+' totals verified'));
+  const samples=await page.evaluate(()=>window.samples);
+  const cold=samples.filter(s=>s.mode==='hydrating');
+  assert.ok(cold.some(s=>s.label==='Bravo'&&s.heartbeat.includes('ago')));
+  assert.ok(cold.some(s=>s.label==='Alpha'&&s.progress>0&&s.progress<s.count));
+  for(const s of samples){
+    if(s.mode==='ready')assert.equal(s.position,'Both views · '+s.count+'/'+s.count);
+    else {
+      assert.ok(!s.readers.includes('Read via '+s.label),JSON.stringify(s));
+      assert.ok(!s.owners.includes(s.label),JSON.stringify(s));
+    }
+  }
   await Promise.all([page.waitForEvent('load'),page.click('#reset')]);
   await atRest();
-  assert.equal(await page.textContent('#ready'),'1 of 1 online');
+  assert.equal(await page.textContent('#ready'),'1 of 1 ready');
   assert.ok(await currentOrder()<n);
 }

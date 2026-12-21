@@ -140,3 +140,10 @@ progress::-webkit-progress-value{background:#287662}
  .notes p:not(.eyebrow){font-size:14px}
  .console{gap:12px}
 }
+.node .line{flex-wrap:wrap;gap:5px}
+.phase{font:600 11px var(--mono);margin-left:auto;color:#225d4b}
+.node:is([data-mode=hydrating],[data-mode=joining],[data-mode=waiting]){background:#fff0d6}
+.node:is([data-mode=hydrating],[data-mode=joining],[data-mode=waiting]) i{background:#b37015;box-shadow:0 0 0 4px #f7dfad}
+.node:not([data-mode=ready]) .phase{color:#8b4914}
+.node:is([data-mode=hydrating],[data-mode=joining]) progress{accent-color:#ac631a}
+.node:is([data-mode=hydrating],[data-mode=joining]) progress::-webkit-progress-value{background:#ac631a}

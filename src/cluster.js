@@ -13,7 +13,10 @@ let balance=false,rotation=0,nextRead=0;
 const age=node=>performance.now()-node.lastBeat;
 const duration=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
 let electionAfter=0,attempt,store,module,state,paused=false,nextOrder=0,experiment=0,stopped=false;
-const active=()=>nodes.filter(n=>n.mode==='online'&&age(n)<timeout);
+// One admission rule for elections, placement, publication and reads.
+// A heartbeat establishes liveness. Only verified replay establishes readiness.
+const active=()=>nodes.filter(n=>n.mode==='ready'&&n.position===committed.length&&age(n)<timeout);
+const warming=n=>n.mode==='joining'||n.mode==='hydrating';
 const find=id=>nodes.find(n=>n.id===id);
 function log(text){
   const entry=document.createElement('li');
@@ -58,13 +61,15 @@ async function launch(node){
   node.id=node.label+'-'+(++node.generation);
   node.mode='joining';
   node.lastBeat=null;
-  balance=true;
-  nextRead=0;
   node.position=0;
+  node.newWorker=true;
+  render();
   node.worker=new Worker('./cluster-node.js?v='+__WORKER__,{name:node.id});
   await send(node,'start',{id:node.id,module,key});
-  node.mode='online';
-  log(node.label+' joined the cluster.');
+  node.mode='hydrating';
+  node.firstReplay=true;
+  node.batch=Math.min(64,Math.max(1,Math.ceil(committed.length/4)));
+  log(node.label+' joined. Replaying orders before accepting reads.');
 }
 function terminate(node){
   node.worker.terminate();
@@ -82,16 +87,17 @@ function apply(node,op){
       electionAfter=performance.now()+2400;
       log('Holding the election for 2.4 s so you can watch the publishers.');
     }
-  }else if(op==='pause'&&node.mode==='online'){
+  }else if(op==='pause'&&node.mode==='ready'){
     node.heldSales=state.jobs.Sales.owner===node.id;
     node.mode='paused';
     log(node.label+' paused. The last heartbeat expires after 3 seconds.');
     return send(node,'mute',{paused:true});
   }else if(op==='resume'&&node.mode==='paused'){
-    node.mode='online';
-    log(node.label+' resumed with its previous assignments.');
+    node.mode='hydrating';
+    node.batch=64;
+    log(node.label+' resumed. Checking both views before routing reads.');
     return send(node,'mute',{paused:false});
-  }else if(op==='drain'&&node.mode==='online'&&active().length>1){
+  }else if(op==='drain'&&node.mode==='ready'&&active().length>1){
     node.mode='draining';
     log(node.label+' is handing off its work.');
   }
@@ -144,12 +150,32 @@ async function reconcile(){
   }
 }
 
-async function advance(node){
-  const {changes,position,values}=await send(node,'advance');
-  if(position<node.position||names.some((name,i)=>values[i]!==expected[name][position]))
+async function replay(node){
+  // Show the starting position for one frame, even with a one-order journal.
+  if(node.firstReplay){
+    node.firstReplay=false;
+    return;
+  }
+  const {position,values}=await send(node,'replay',{batch:node.batch});
+  if(position<node.position||position>committed.length||names.some((name,i)=>values[i]!==expected[name][position]))
     throw Error(node.label+' computed an incorrect replica at order '+position);
   node.position=position;
-  for(const change of changes){
+  if(position!==committed.length||age(node)>=timeout){
+    node.mode='hydrating';
+    return;
+  }
+  if(node.mode==='hydrating'){
+    node.mode='ready';
+    node.batch=64;
+    if(node.newWorker)balance=true;
+    node.newWorker=false;
+    nextRead=0;
+    log(node.label+' ready. Both views verified through order '+position+'.');
+  }
+}
+
+async function publishViews(node){
+  for(const change of await send(node,'publish')){
     const {name,from,results}=change;
     if(change.fenced){
       log(node.label+' discarded its stale '+name+' assignment.'+(change.rejected?' Storage rejected the write.':''));
@@ -220,12 +246,14 @@ function target(){
   if(experiment===0)return nodes.length<labels.length||nodes.some(n=>n.mode==='offline');
   const n=[null,find(state.leader),find(state.jobs.Sales.owner),nodes.find(n=>n.mode==='paused'&&n.heldSales&&state.jobs.Sales.owner!==n.id),find(state.jobs.Units.owner)][experiment];
   if(experiment===3)return n;
-  if(n?.mode==='online'&&active().length>1)return n;
+  if(n?.mode==='ready'&&active().length>1)return n;
 }
 // Explain changes using observed roles and committed positions, even if
 // the visitor changes the topology midway through an experiment.
 function observation(){
   if(experiment===0){
+    const joining=nodes.find(warming);
+    if(joining)return joining.label+' is rebuilding both views. It sends heartbeats, but it only joins read routing and placement when both totals match the latest order.';
     if(!active().length)return 'Start a node to serve the saved totals and catch up on new orders.';
     if(active().length===1)return active()[0].label+' runs both views and serves every read. Add a node to replicate both views and share publishing and reads.';
     if(active().length===2)return 'Both nodes compute both views. Each publishes one. Add a third to move publication off the scheduler.';
@@ -292,32 +320,36 @@ function render(){
   const leader=find(state.leader);
   const online=active();
   $('#term').textContent='Term '+state.term+' · '+(online.includes(leader)?leader.label+' schedules work':'Awaiting election');
-  $('#ready').textContent=active().length+' of '+nodes.length+' online';
+  $('#ready').textContent=online.length+' of '+nodes.length+' ready';
   $('#input').textContent=count+(count===1?' order · ':' orders · ')+(count===limit?'Limit reached':paused?'Paused':'Live');
-  $('#feed').disabled=count===limit;
+  $('#feed').disabled=!count||count===limit;
   $('#add').disabled=nodes.length>=labels.length&&!nodes.some(n=>n.mode==='offline');
   $('#window').textContent='Round robin · Last '+reads.length+' reads';
   $('#served').textContent=active().length?'Heartbeat every 1 s':'No reader available';
   for(const n of nodes){
     const {el,mode,id,label}=n;
-    el.dataset.mode=mode;
     const jobs=names.filter(name=>state.jobs[name].owner===id);
     const roles=[...(state.leader===id?['Scheduler']:[]),...jobs];
-    el.querySelector('.role').textContent=mode==='offline'?'Offline':roles.join(' · ')||'Replica';
+    const phase=mode==='ready'&&!online.includes(n)?'waiting':mode;
+    el.dataset.mode=phase;
+    el.querySelector('.phase').textContent=phase[0].toUpperCase()+phase.slice(1);
+    el.querySelector('.role').textContent=warming(n)?'Rebuilding views':mode==='offline'?'Offline':roles.join(' · ')||'Replica';
     const detail=jobs.map(name=>name+' r'+state.jobs[name].revision).join(' · ');
-    el.querySelector('small').textContent=mode==='paused'?'Paused':mode==='draining'?'Draining':
+    el.querySelector('small').textContent=warming(n)?'Reads on hold':mode==='paused'?'Paused':mode==='draining'?'Draining':
       mode==='offline'?'Worker stopped':detail||(state.leader===id?'Term '+state.term:'No publish claim');
     el.querySelector('.position').textContent=mode==='offline'?'': 'Both views · '+n.position+'/'+count;
     const served=reads.filter(reader=>reader===label).length;
     const bar=el.querySelector('progress');
-    bar.max=reads.length||1;
-    bar.value=served;
-    el.querySelector('.share span').textContent=served+' reads · '+(reads.length?Math.round(served*100/reads.length):0)+'%';
+    bar.max=(warming(n)?count:reads.length)||1;
+    bar.value=warming(n)?n.position:served;
+    el.querySelector('.share span').textContent=warming(n)?
+      'Replay · '+Math.floor(100*n.position/(count||1))+'%':
+      served+' reads · '+(reads.length?Math.round(served*100/reads.length):0)+'%';
     const [pause,drain,kill]=el.querySelectorAll('button');
     pause.dataset.op=mode==='offline'?'restart':mode==='paused'?'resume':'pause';
     pause.textContent=mode==='offline'?'Restart':mode==='paused'?'Resume':'Pause';
-    pause.disabled=mode==='draining';
-    drain.hidden=mode!=='online';
+    pause.disabled=mode==='draining'||warming(n);
+    drain.hidden=mode!=='ready';
     drain.disabled=active().length<2;
     kill.hidden=mode==='offline';
     for(const b of [pause,drain,kill])b.setAttribute('aria-label',b.textContent+' '+label);
@@ -333,14 +365,15 @@ function render(){
     lag=Math.max(lag,delta);
     view.querySelector('strong').textContent=offset?(name==='Sales'?'$':'')+reply.total.toLocaleString('en-US'):'—';
     const wait=delta?performance.now()-committed[offset]:0;
-    view.querySelector('span').textContent='Lag '+duration(wait);
-    view.querySelector('em').textContent=delta?delta+' behind':offline?'Cached':offset?'Fresh in '+duration(reply.elapsed):'Waiting';
+    view.querySelector('span').textContent=count?'Lag '+duration(wait):'Starting';
+    const delay=delta?delta+' behind':offset?'Fresh in '+duration(reply.elapsed):'Waiting';
+    view.querySelector('em').textContent=offline?(reply?'Cached'+(delta?' · '+delay:''):'Waiting'):delay;
     view.querySelector('small').textContent='Through order '+offset+' · Owner '+(find(job.owner)?.label??'—');
-    view.querySelector('.route').textContent=(offline?'Last read':'Read')+' via '+(reply?.reader??'—');
+    view.querySelector('.route').textContent=reply?(offline?'Last read':'Read')+' via '+reply.reader:'Waiting for a reader';
     view.classList.toggle('behind',delta>0);
   }
   $('#check').textContent='✓ '+(checked.Sales+checked.Units)+' totals verified · '+(count===limit?'Reset for more orders':lag?'Waiting for catch-up':'No gaps or duplicates');
-  $('#status').textContent=offline?'Offline':lag?'Behind':'In sync';
+  $('#status').textContent=offline?(nodes.some(warming)?'Recovering':'Offline'):lag?'Behind':'In sync';
   $('#status').classList.toggle('behind',lag>0);
   lesson();
 }
@@ -354,10 +387,13 @@ async function run(){
       if(op!=='add'||nodes.length<labels.length||nodes.some(n=>n.mode==='offline'))await apply(node,op);
     }
     if(!paused&&state.orders.length<limit&&performance.now()>=nextOrder)await append();
+    // The input cut is stable for this round. Rebuild before electing or
+    // placing, including when the only survivor is a cold replacement.
+    await Promise.all(nodes.filter(n=>n.mode==='ready'||n.mode==='hydrating').map(replay));
     await reconcile();
     const before=checked.Sales;
-    await Promise.all(active().map(advance));
-    if(find(state.leader)?.mode!=='online'&&checked.Sales>before&&checked.Units===checked.Sales){
+    await Promise.all(active().map(publishViews));
+    if(find(state.leader)?.mode!=='ready'&&checked.Sales>before&&checked.Units===checked.Sales){
       log('Both views reached order '+checked.Sales+' without a scheduler.');
     }
     state=await transaction(store);

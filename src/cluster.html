@@ -52,8 +52,11 @@
 <p class="eyebrow">Under the hood</p>
 <h2>Who can publish a result?</h2>
 <p>Every order has a position in a shared journal. Two SQL views track the same orders. Sales adds up units × price. Units counts the items sold. Every node computes both views and serves reads. “Both views” shows the last order the node has processed against the number received. Each view has one publisher. The labels Sales and Units identify which results a node can publish. A node labeled Replica keeps computing so it can take over immediately once caught up.</p>
+<h3>When is a node ready?</h3>
+<p>A heartbeat tells you the worker is alive. During <strong>Joining</strong> it opens Skiff. During <strong>Hydrating</strong> it replays orders to rebuild both views. The progress bar tracks real replay in small batches so you can follow it. New orders can arrive while it works.</p>
+<p>Once both totals match the latest order, the node becomes <strong>Ready</strong>. Only ready nodes can serve reads, win an election or receive a publication assignment. A resumed node checks its position again. If every node is recovering, the screen keeps the last reply and shows how far behind it is.</p>
 <h3>Where does a read go?</h3>
-<p>The lab requests the latest Sales and Units totals separately. It rotates the first request between online nodes and sends the second to the next node. Any node can look up a saved result in the journal without computing the aggregate again. The bars count the last 24 completed reads by node name, including reads before a restart. A restarted worker gets a new identity for ownership checks.</p>
+<p>The lab requests the latest Sales and Units totals separately. It rotates the first request between ready nodes and sends the second to the next node. Any node can look up a saved result in the journal without computing the aggregate again. The bars count the last 24 completed reads by node name, including reads before a restart. A restarted worker gets a new identity for ownership checks.</p>
 <h3>How fresh is a result?</h3>
 <p>Lag measures the age of the oldest order missing from the displayed total. At zero lag, “fresh in” shows how long the newest included order took to reach the reader, from the browser observing the input commit to receiving the first read that included it. A quiet stream stays current. When every node is offline, you see the last reply until a node can serve again.</p>
 <div class="explain">
@@ -69,7 +72,7 @@
 </main>
 <template id="node">
 <article class="node">
-<div class="line"><strong></strong><i aria-hidden="true"></i></div>
+<div class="line"><strong></strong><span class="phase"></span><i aria-hidden="true"></i></div>
 <div class="role"></div><small></small><small class="position"></small>
 <div class="pulse"><svg width="34" height="16" viewBox="0 0 34 16" aria-hidden="true"><path d="M0 9H8L11 5L14 14L18 1L21 11L24 9H34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span></span></div>
 <div class="share"><span></span><progress max="24" value="0" aria-hidden="true"></progress></div>
