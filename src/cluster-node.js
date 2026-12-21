@@ -1,7 +1,10 @@
 import {open} from './engine.js';
 import {connectStore,transaction,campaign,place,publish,views,names} from './cluster-store.js';
 
-let store,id,module;
+let store,id,module,muted=false;
+function heartbeat(){
+  if(!muted)self.postMessage({heartbeat:true});
+}
 const work=new Map();
 
 async function install(name,job) {
@@ -74,9 +77,21 @@ async function handle(msg) {
       id=msg.id;
       module=msg.module;
       store=await connectStore(msg.key);
+      heartbeat();
+      setInterval(heartbeat,1000);
       return true;
+    case 'mute':
+      muted=msg.paused;
+      if(!muted)heartbeat();
+      return true;
+    case 'read':{
+      // A snapshot lookup can run on any node, independent of view ownership.
+      const snapshot=await transaction(store);
+      const {offset,total}=snapshot.jobs[msg.name];
+      return {id,offset,total};
+    }
     case 'elect':return campaign(store,id,msg.term);
-    case 'place':return place(store,id,msg.term,msg.eligible,msg.waiting);
+    case 'place':return place(store,id,msg.term,msg.eligible,msg.waiting,msg.balance);
     case 'advance':return advance();
   }
 }

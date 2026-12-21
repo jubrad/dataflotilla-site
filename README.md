@@ -12,7 +12,9 @@ The chapters are readable without downloading WebAssembly. Open **Playgrounds** 
 
 ## Cluster lab
 
-[Explore high availability](https://jubrad.github.io/dataflotilla-site/cluster.html) in a separate architecture demo. Start by killing the scheduler. The surviving publishers keep their existing assignments through the election. Pause the Sales owner for more than three seconds, watch its replacement rebuild, then resume the old owner. The event log shows the change in ownership. Drain a node to compare planned and unplanned handoffs.
+[Explore high availability](https://jubrad.github.io/dataflotilla-site/cluster.html) in a separate architecture demo. Start with one node. Add two more to spread the views across workers, then kill the scheduler. The surviving publishers keep their existing assignments through the election. Pause the Sales owner for more than three seconds, watch its replacement rebuild, then resume the old owner. The event log shows the change in ownership. Drain a node to compare planned and unplanned handoffs.
+
+A node sends a pulse once a second. Pause stops the pulse. After three seconds without a heartbeat the scheduler can replace that owner. The last 24 read queries show how traffic rotates across online workers. Each read is a lookup of a committed result. The SQL calculation stays on the view owner. Lag shows the age of the oldest missing order. When caught up, “fresh in” measures the delay from observing the latest input commit to the first read covering it.
 
 Each node is a [Web Worker](src/cluster-node.js). It runs assigned views in the real Skiff Wasm engine. The [page](src/cluster.js) supplies membership, fault signals, orders and an independent check of every published total. The [browser model](src/cluster-store.js) uses IndexedDB transactions to check election terms, per-view assignment revisions and input offsets. The native deployment uses separate journals and its own controller. This lab illustrates the protocol within one browser. It cannot measure production failover latency or test independent machines.
 

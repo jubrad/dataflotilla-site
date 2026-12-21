@@ -18,6 +18,35 @@ export async function checkCluster(page,base) {
   await page.goto(new URL('running.html',base).href);
   await page.click('.site-nav a[href="./cluster.html"]');
   await atRest();
+  assert.equal(page.workers().length,1);
+  assert.equal(await page.textContent('#ready'),'1 of 1 online');
+  assert.match(await page.textContent('.role'),/Scheduler · Sales · Units/);
+  assert.match(await page.textContent('.share span'),/100%/);
+  assert.equal(await page.textContent('#Sales .route'),'Read via Alpha');
+  assert.equal(await page.textContent('#Sales span'),'Lag 0 ms');
+  assert.match(await page.textContent('#Sales em'),/Fresh in .* (ms|s)/);
+  // An idle input is still fresh. Actual pulses continue independently.
+  await page.click('#feed');
+  await wait(()=>document.querySelector('#input').textContent.includes('Paused'));
+  const initialBeat=await page.locator('.node').evaluate(e=>e.classList.contains('beat'));
+  await page.waitForFunction(beat=>document.querySelector('.node').classList.contains('beat')!==beat,initialBeat);
+  assert.equal(await page.textContent('#Sales span'),'Lag 0 ms');
+  await page.click('#try');
+  await wait(()=>document.querySelector('#ready').textContent==='2 of 2 online');
+  await seen('rebuilt Sales');
+  await wait(()=>document.querySelector('#Sales .route').textContent==='Read via Alpha'&&
+    document.querySelector('#Units .route').textContent==='Read via Bravo');
+  assert.match(await page.textContent('#Sales small'),/Owner Bravo/);
+  await wait(()=>document.querySelector('#Sales .route').textContent==='Read via Bravo'&&
+    document.querySelector('#Units .route').textContent==='Read via Alpha');
+  assert.ok(await page.locator('progress').evaluateAll(bars=>bars.every(bar=>bar.value>0)&&
+    bars.reduce((sum,bar)=>sum+bar.value,0)===bars[0].max));
+  await page.click('#feed');
+  await page.click('#add');
+  await wait(()=>document.querySelector('#ready').textContent==='3 of 3 online');
+  await seen('rebuilt Units');
+  await atRest();
+  await page.click('#next');
   assert.equal(page.workers().length,3);
   assert.equal(await page.locator('.node .role').filter({hasText:/^Scheduler$/}).count(),1);
   // The scheduler is independent of both publishers.
@@ -26,30 +55,42 @@ export async function checkCluster(page,base) {
   await seen('term 2');
   await atRest();
   assert.equal(page.workers().length,2);
-  assert.equal(await page.locator('.node small').filter({hasText:'r1'}).count(),2);
+  assert.equal(await page.locator('.node small').filter({hasText:'r2'}).count(),2);
   await page.click('#add');
   await wait(()=>document.querySelector('#ready').textContent==='3 of 3 online');
   await page.click('#add');
   await wait(()=>document.querySelector('#ready').textContent==='4 of 4 online');
   for(const width of [320,375,680,720,901,1024,1280])await checkWidth(width);
+  const owner=async name=>(await page.textContent('#'+name+' small')).split('Owner ')[1];
+  const former=await owner('Sales');
+  const unitsOwner=await owner('Units');
   await page.click('#next');
   await page.click('#try');
   await wait(()=>document.querySelector('#Sales').classList.contains('behind')&&!document.querySelector('#Units').classList.contains('behind'));
-  await seen('rebuilt Sales');
+  assert.match(await page.textContent('#Sales span'),/Lag [0-9.]+ (ms|s)/);
+  assert.notEqual(await page.textContent('#Sales .route'),'Read via '+former);
+  assert.equal(await page.textContent('#Units span'),'Lag 0 ms');
+  await page.waitForFunction(id=>document.querySelector('[data-label="'+id+'"] .pulse span').textContent==='Timed out',former);
+  await page.waitForFunction(id=>!document.querySelector('#Sales small').textContent.includes('Owner '+id),former);
   await atRest();
+  assert.equal(await page.textContent('#Sales span'),'Lag 0 ms');
   await page.click('#next');
   await page.click('#try');
-  await seen('discarded its stale Sales assignment. Storage rejected the write.');
+  await seen(former+' discarded its stale Sales assignment. Storage rejected the write.');
   await page.click('#next');
   await page.click('#try');
   await seen('drained and stopped');
-  await seen('rebuilt Units');
+  assert.notEqual(await owner('Units'),unitsOwner);
   await atRest();
   // Lose all compute, keep appending, then replay the backlog with one node.
   for(const kill of await page.locator('[data-op="kill"]:visible').all())await kill.click();
   await wait(()=>document.querySelector('#ready').textContent==='0 of 4 online');
+  assert.equal(await page.textContent('#status'),'Offline');
+  const saved=await page.textContent('#Sales strong');
   const before=await currentOrder();
   await page.waitForFunction(n=>parseInt(document.querySelector('#input').textContent)>n,before);
+  assert.equal(await page.textContent('#Sales strong'),saved);
+  assert.match(await page.textContent('#Sales .route'),/^Last read via/);
   await page.click('#feed');
   await page.locator('[data-op="restart"]').first().click();
   await atRest();
@@ -64,6 +105,6 @@ export async function checkCluster(page,base) {
   assert.match(await page.textContent('#check'),new RegExp('✓ '+n*2+' totals verified'));
   await Promise.all([page.waitForEvent('load'),page.click('#reset')]);
   await atRest();
-  assert.equal(await page.textContent('#ready'),'3 of 3 online');
+  assert.equal(await page.textContent('#ready'),'1 of 1 online');
   assert.ok(await currentOrder()<n);
 }

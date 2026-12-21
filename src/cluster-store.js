@@ -45,7 +45,7 @@ export function campaign(db,id,expected) {
     return ++state.term;
   });
 }
-export function place(db,id,term,eligible,waiting) {
+export function place(db,id,term,eligible,waiting,balance) {
   return transaction(db,state=>{
     if(state.term!==term||state.leader!==id)return false;
     const jobs=Object.values(state.jobs);
@@ -58,6 +58,19 @@ export function place(db,id,term,eligible,waiting) {
       if(candidates.length){
         job.owner=candidates[0];
         job.revision++;
+      }
+    }
+    // Scale out only on join. An election by itself should never cause a
+    // healthy publisher to rebuild a view. Leave paused claims in grace.
+    if(balance){
+      const load=node=>jobs.filter(j=>j.owner===node).length;
+      for(const job of jobs){
+        if(!eligible.includes(job.owner))continue;
+        const free=eligible.find(node=>node!==id&&!load(node));
+        if(free&&(load(job.owner)>1||job.owner===id)){
+          job.owner=free;
+          job.revision++;
+        }
       }
     }
     return true;
