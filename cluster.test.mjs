@@ -52,7 +52,7 @@ export async function checkCluster(page,base) {
   // The scheduler is independent of both publishers.
   await page.click('#try');
   await seen('without a scheduler');
-  await seen('term 2');
+  await wait(()=>document.querySelector('#term').textContent.startsWith('Term 2 ·'));
   await atRest();
   assert.equal(page.workers().length,2);
   assert.equal(await page.locator('.node small').filter({hasText:'r2'}).count(),2);
@@ -79,11 +79,20 @@ export async function checkCluster(page,base) {
   await seen(former+' discarded its stale Sales assignment. Storage rejected the write.');
   await page.click('#next');
   await page.click('#try');
-  await seen('drained and stopped');
+  await seen(unitsOwner+' drained and stopped');
+  // The log reports the commit before the serving workers reply. Wait for
+  // the panel to show the new owner and for the drained worker to be offline.
+  await page.waitForFunction(old=>{
+    const node=document.querySelector('[data-label="'+old+'"]');
+    const current=document.querySelector('#Units small').textContent.split('Owner ')[1];
+    return node.dataset.mode==='offline'&&['Alpha','Bravo','Charlie','Delta'].includes(current)&&current!==old;
+  },unitsOwner);
   assert.notEqual(await owner('Units'),unitsOwner);
   await atRest();
   // Lose all compute, keep appending, then replay the backlog with one node.
-  for(const kill of await page.locator('[data-op="kill"]:visible').all())await kill.click();
+  // Resolve by label so a render hiding one button cannot shift the next.
+  for(const label of await page.locator('.node[data-mode="online"] strong').allTextContents())
+    await page.getByRole('button',{name:'Kill '+label,exact:true}).click();
   await wait(()=>document.querySelector('#ready').textContent==='0 of 4 online');
   assert.equal(await page.textContent('#status'),'Offline');
   const saved=await page.textContent('#Sales strong');
