@@ -10,6 +10,14 @@
 
 The chapters are readable without downloading WebAssembly. Open **Playgrounds** for the interactive examples. The challenges have their own **Challenge help**.
 
+## Cluster lab
+
+[Explore high availability](https://jubrad.github.io/dataflotilla-site/cluster.html) in a separate architecture demo. Start by killing the scheduler. The surviving publishers keep their existing assignments through the election. Pause the Sales owner for more than three seconds, watch its replacement rebuild, then resume the old owner. The event log shows the change in ownership. Drain a node to compare planned and unplanned handoffs.
+
+Each node is a [Web Worker](src/cluster-node.js). It runs assigned views in the real Skiff Wasm engine. The [page](src/cluster.js) supplies membership, fault signals, orders and an independent check of every published total. The [browser model](src/cluster-store.js) uses IndexedDB transactions to check election terms, per-view assignment revisions and input offsets. The native deployment uses separate journals and its own controller. This lab illustrates the protocol within one browser. It cannot measure production failover latency or test independent machines.
+
+Up to four nodes and 1,000 orders run locally. Each visit uses an isolated journal. Reset starts a new run and leaves the challenges and subscription replay example alone. The [Chrome test](cluster.test.mjs) also stops every worker, adds more orders, restarts one node and verifies both views.
+
 ## Challenge guides
 
 [SQL](https://jubrad.github.io/dataflotilla-site/guide-sql.html) · [DDIR](https://jubrad.github.io/dataflotilla-site/guide-ddir.html) · [Rust](https://jubrad.github.io/dataflotilla-site/guide-rust.html) · [Python](https://jubrad.github.io/dataflotilla-site/guide-python.html)

@@ -16,6 +16,8 @@ const bundle = async (entry,constants={})=>{
   return JSON.stringify(hash(script));
 };
 await bundle('replay',{__WASM__:JSON.stringify(hash(wasm))});
+const clusterWorker=await bundle('cluster-node');
+await bundle('cluster',{__WORKER__:clusterWorker,__WASM__:JSON.stringify(hash(wasm))});
 await bundle('shell');
 await bundle('field-guide');
 copyFileSync('LICENSE','dist/license.txt');
@@ -33,10 +35,10 @@ const notices=Object.entries(JSON.parse(read('package-lock.json')).packages)
   .map(([path,dep])=>path.slice(13)+' '+dep.version+'\n'+read(path+'/LICENSE'));
 writeFileSync('dist/notices.txt',[read('vendor/notices.txt'),...notices].join('\n\n'));
 writeFileSync('dist/style.css',read('src/style.css')+'\n'+read('src/navigation.css')+'\n'+read('src/query-path.css'));
-for(const file of ['how.css','guide.css','replay.css','lifecycle.css','surface.svg','waterline.svg','depths.svg','turn.svg','shoal.svg'])
+for(const file of ['cluster.css','how.css','guide.css','replay.css','lifecycle.css','surface.svg','waterline.svg','depths.svg','turn.svg','shoal.svg'])
   copyFileSync('src/'+file,'dist/'+file);
 
-for(const page of [...Object.keys(pages),...chapters.map(([file])=>file),'replay.html',...Object.keys(guides)]) {
+for(const page of [...Object.keys(pages),...chapters.map(([file])=>file),'replay.html','cluster.html',...Object.keys(guides)]) {
   let html=guides[page]??read('src/'+page);
   if (page==='lifecycle.html') html=article(html,wasm);
   if (pages[page]) {

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<title>Cluster lab · Dataflotilla</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./cluster.css">
+<script defer src="./cluster.js"></script>
+</head>
+<body>
+<!-- header -->
+<main class="wrap">
+<div class="mast">
+<div><p class="eyebrow">Architecture &nbsp; / &nbsp; High availability</p>
+<h1>Cluster lab</h1>
+<p>Take a Skiff node offline. Watch who takes over as orders keep arriving.</p></div>
+<div class="controls"><button id="feed" disabled>Pause orders</button><button id="reset">Reset lab</button></div>
+</div>
+<p id="failure" role="alert" hidden></p>
+<div class="console">
+<section class="chart" aria-label="Interactive cluster diagram">
+<div class="line"><h2>Skiff nodes</h2><button id="add" disabled>＋ Add node</button></div>
+<div class="journal">
+<svg viewBox="0 0 36 38" width="32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<ellipse cx="18" cy="8" rx="14" ry="5"/><path d="M4 8v21a14 5 0 0 0 28 0V8M4 15a14 5 0 0 0 28 0M4 22a14 5 0 0 0 28 0"/></svg>
+<div><strong>Shared journal</strong><span id="input">Opening storage…</span></div></div>
+<div id="fleet"></div>
+<div class="legend"><span id="term">Starting workers…</span><span id="ready"></span></div>
+</section>
+<section class="card results">
+<div class="line"><h2>Live results</h2><span id="status" class="pill">Starting</span></div>
+<div class="views"></div>
+<div id="check">Waiting for the first order.</div>
+</section>
+<section class="card events">
+<div class="line"><h2>Cluster events</h2><span class="eyebrow">Latest first</span></div>
+<ol id="events" tabindex="0" aria-label="Recent events"></ol>
+</section>
+<section class="notes">
+<p class="eyebrow">Try it &nbsp; / &nbsp; <span id="number">01</span></p>
+<h2 id="title">Lose the scheduler</h2>
+<p id="copy"></p>
+<div class="line"><button id="try" disabled>Kill scheduler</button><button id="next">Next experiment →</button></div>
+</section>
+</div>
+<section class="reading">
+<p class="eyebrow">Under the hood</p>
+<h2>Who can publish a result?</h2>
+<p>Every order has a position in a shared journal. Two SQL views track the same orders. Sales adds up units × price. Units counts the items sold. A reader sees each view’s last committed total and the position it covers, even while the worker updating it is offline.</p>
+<div class="explain">
+<div><h3>1. Elect a scheduler</h3><p>Workers compete to replace the last known scheduler. Only one can advance the election number, called the term. Storage checks that term before accepting an assignment. Workers can continue publishing under existing assignments throughout an election.</p></div>
+<div><h3>2. Move a view</h3><p>Each view has its own owner and revision. Moving Sales increments its revision without disturbing Units. Storage checks the owner, revision and last input position in the same transaction that saves the new total. A former owner can still compute an answer, but it can no longer publish it.</p></div>
+<div><h3>3. Catch up</h3><p>The new owner replays orders through the saved position to rebuild the view. It checks the total, then publishes only the remaining updates. The lab independently adds up the orders in JavaScript and checks each new SQL total against that sum.</p></div>
+</div>
+<h3>What runs in this browser?</h3>
+<p>Each node is a Web Worker. Publishers run real Skiff SQL in WebAssembly. Kill terminates a worker. When you kill the scheduler, the lab deliberately waits 2.4 seconds before the election so you can watch the views advance. Pause stops sending it work and gives it three seconds to return. Drain hands off its roles before stopping it.</p>
+<p>This is a model of Flotilla’s recovery design. The page supplies fault signals and runs a reader. JavaScript models the scheduler and ownership checks using one IndexedDB journal. The server uses separate control and database logs. All nodes here share one browser, so this demonstrates worker failures within a tab. It cannot test machine failures, network partitions or server recovery times.</p>
+<p>Each visit starts a fresh lab with room for four nodes and 1,000 orders. Reset clears this run. <a href="./running.html">Read about running Skiff →</a></p>
+</section>
+</main>
+<template id="node">
+<article class="node">
+<div class="line"><strong></strong><i aria-hidden="true"></i></div>
+<div class="role"></div><small></small>
+<div class="commands">
+<button data-op="pause">Pause</button><button data-op="drain">Drain</button><button data-op="kill">Kill</button>
+</div>
+</article>
+</template>
+<!-- footer -->
+</body>
+</html>

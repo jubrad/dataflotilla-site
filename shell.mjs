@@ -31,6 +31,7 @@ function contents(index) {
 export function header(page) {
   const chapter = chapters.findIndex(([file])=>file===page);
   const guide = entry('how.html','How it works',chapter>=0);
+  const cluster = entry('cluster.html','Cluster lab',page==='cluster.html');
   const challenges = entry('index.html','Challenges',page==='index.html');
   const toolLinks = tools.map(([file,title,sub])=>entry(file,title,page===file,sub)).join('');
   const current = tools.find(([file])=>file===page);
@@ -44,10 +45,11 @@ export function header(page) {
         <div class="options">${toolLinks}</div>
       </details>
       ${guide}
+      ${cluster}
     </nav>
     <div class="head-actions">${controls}${pages[page]?`<button id="help" aria-haspopup="dialog">${page==='index.html'?'Challenge help':'Help'}</button>`:''}
       <details class="compact dropdown"><summary>Menu</summary>
-        <nav aria-label="Site menu" class="options">${challenges}${guide}<b>Playgrounds</b>${toolLinks}</nav>
+        <nav aria-label="Site menu" class="options">${challenges}${guide}${cluster}<b>Playgrounds</b>${toolLinks}</nav>
       </details>
     </div>
   </div></header>${chapter>=0?contents(chapter):''}`;

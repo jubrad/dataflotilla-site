@@ -45,6 +45,11 @@
 <p>The serving layer can still return the last saved total while compute recovers. A client that needs to see a particular edit must wait until the view has processed it.</p>
 </section>
 <section class="reading lesson">
+<h2>What happens if a node stops?</h2>
+<p>The scheduler decides who should update each view. The storage layer checks who still has permission to publish. That separation lets a worker keep updating its view during an election and prevents an old owner from overwriting a replacement’s result.</p>
+<a class="try" href="./cluster.html">Take a node offline in the Cluster lab →</a>
+</section>
+<section class="reading lesson">
 <h2>Could another app use Flotilla?</h2>
 <p>Yes. A warehouse service could read orders from Kafka, calculate how many items to pack and send the result to a dispatch system. It could supply a graph directly and reuse the same storage and compute layers without offering SQL to its users.</p>
 </section>

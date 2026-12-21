@@ -1,7 +1,7 @@
 import {WASI} from '@bjorn3/browser_wasi_shim';
 import {connect} from '../vendor/connection.mjs';
 
-async function load() {
+export async function load() {
   const response = await fetch('./sql.wasm.gz?v='+__WASM__);
   if (!response.ok) throw Error('Engine download failed ('+response.status+')');
   const raw = new Uint8Array(await response.arrayBuffer());
@@ -12,8 +12,8 @@ async function load() {
 }
 
 let module;
-export async function open() {
-  module ??= load();
+export async function open(compiled) {
+  module ??= compiled ?? load();
   const wasi = new WASI([],[],[],{debug:false});
   const instance = await WebAssembly.instantiate(await module,{wasi_snapshot_preview1:wasi.wasiImport});
   wasi.initialize(instance);
