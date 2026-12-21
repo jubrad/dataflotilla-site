@@ -1,81 +1,77 @@
 import {open} from './engine.js';
 import {connectStore,transaction,campaign,place,publish,views,names} from './cluster-store.js';
 
-let store,id,module,muted=false;
+let store,id,db,muted=false;
 function heartbeat(){
   if(!muted)self.postMessage({heartbeat:true});
 }
-const work=new Map();
+// Every worker runs the same two views over one local orders table.
+// Only the right to publish differs. Keep bounded, per-position totals so
+// a warm successor can publish a gap without repeating already saved work.
+let position=0;
+const totals={Sales:[],Units:[]};
+const claims=new Map();
 
-async function install(name,job) {
-  const db=await open(module);
+async function install(module){
+  db=await open(module);
   db.execute('CREATE TABLE orders (id BIGINT PRIMARY KEY, units BIGINT NOT NULL, price BIGINT NOT NULL)');
-  db.execute('CREATE MATERIALIZED VIEW result AS SELECT '+views[name]+' AS total FROM orders');
-  return {db,revision:job.revision,offset:0,committed:job.offset};
+  for(const name of names)
+    db.execute('CREATE MATERIALIZED VIEW '+name+' AS SELECT '+views[name]+' AS total FROM orders');
 }
-function insert(task,orders,end) {
-  const rows=orders.slice(task.offset,end).map(({units,price},i)=>'('+(task.offset+i+1)+','+units+','+price+')');
-  task.db.execute('INSERT INTO orders VALUES '+rows.join(','));
-  task.offset=end;
+function insert(orders,end){
+  const rows=orders.slice(position,end).map(({units,price},i)=>'('+(position+i+1)+','+units+','+price+')');
+  db.execute('INSERT INTO orders VALUES '+rows.join(','));
+  position=end;
+  for(const name of names)
+    totals[name][position]=db.query('SELECT total FROM '+name).rows[0].values[0];
 }
-async function advance() {
-  const state=await transaction(store);
+async function advance(){
+  const {jobs,orders}=await transaction(store);
   const changes=[];
+  // Rows already included by BOTH publishers can be replayed as one batch.
+  // Stop at the lower frontier so every unpublished result remains available.
+  const common=Math.min(...names.map(name=>jobs[name].offset));
+  // A paused owner may have an obsolete claim. Preserve its next computed
+  // total so the attempted late publication still exercises the storage fence.
+  const nextClaim=Math.min(...Array.from(claims.values(),claim=>claim.offset+1));
+  if(position<common&&position<nextClaim)insert(orders,Math.min(position+64,common,nextClaim));
+  const end=Math.min(orders.length,position+8);
+  while(position<end)insert(orders,position+1);
+
   for(const name of names){
-    const job=state.jobs[name];
-    let task=work.get(name);
-    if(task && (task.revision!==job.revision||job.owner!==id)){
-      // A resumed worker still has its previous claim. Try its next real
-      // result against storage before discarding the obsolete computation.
-      const rejected=task.offset===task.committed && task.offset<state.orders.length;
-      if(rejected){
-        insert(task,state.orders,task.offset+1);
-        const total=task.db.query('SELECT total FROM result').rows[0].values[0];
-        if(await publish(store,id,name,task.revision,task.committed,[total]))throw Error('Old owner published');
-      }
+    const {owner,revision,offset,total}=jobs[name];
+    const local=totals[name];
+    if(offset&&offset<=position&&local[offset]!==total)
+      throw Error('Replica disagrees with committed '+name+' at order '+offset);
+    const old=claims.get(name);
+    if(old&&old.revision!==revision){
+      // Exercise the fence with a real pending result after a pause.
+      const rejected=local[old.offset+1]!==undefined;
+      if(rejected&&await publish(store,id,name,old.revision,old.offset,[local[old.offset+1]]))
+        throw Error('Old owner published');
       changes.push({name,fenced:true,rejected});
-      task.db.close();
-      work.delete(name);
-      task=null;
+      claims.delete(name);
     }
-    if(job.owner!==id)continue;
-    if(!task){
-      task=await install(name,job);
-      work.set(name,task);
+    if(owner!==id)continue;
+    if(!claims.has(name)){
+      claims.set(name,{revision,offset});
+      if(offset)changes.push({name,takeover:offset});
     }
-    // Rebuild only through the committed position. Never republish history.
-    if(task.offset<job.offset) {
-      insert(task,state.orders,Math.min(task.offset+64,job.offset));
-      if(task.offset===job.offset && task.db.query('SELECT total FROM result').rows[0].values[0]!==job.total)
-        throw Error('Replayed total diverged from the saved result');
-      changes.push({name,replay:task.offset});
-      continue;
-    }
-    const results=[];
-    while(task.offset<state.orders.length && results.length<8){
-      insert(task,state.orders,task.offset+1);
-      results.push(task.db.query('SELECT total FROM result').rows[0].values[0]);
-    }
-    if(results.length){
-      const ok=await publish(store,id,name,task.revision,task.committed,results);
-      if(!ok){
-        work.delete(name);
-        task.db.close();
-        changes.push({name,fenced:true});
-      }else{
-        changes.push({name,from:task.committed,results});
-        task.committed=task.offset;
-      }
-    }
+    if(position<=offset)continue;
+    const results=local.slice(offset+1,position+1);
+    if(!await publish(store,id,name,revision,offset,results))
+      throw Error('Current publisher lost its claim while saving '+name);
+    claims.get(name).offset=position;
+    changes.push({name,from:offset,results});
   }
-  return changes;
+  return {changes,position,values:names.map(name=>totals[name][position])};
 }
 
 async function handle(msg) {
   switch(msg.op){
     case 'start':
       id=msg.id;
-      module=msg.module;
+      await install(msg.module);
       store=await connectStore(msg.key);
       heartbeat();
       setInterval(heartbeat,1000);

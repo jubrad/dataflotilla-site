@@ -33,7 +33,7 @@ export async function checkCluster(page,base) {
   assert.equal(await page.textContent('#Sales span'),'Lag 0 ms');
   await page.click('#try');
   await wait(()=>document.querySelector('#ready').textContent==='2 of 2 online');
-  await seen('rebuilt Sales');
+  await seen('Bravo took over Sales');
   await wait(()=>document.querySelector('#Sales .route').textContent==='Read via Alpha'&&
     document.querySelector('#Units .route').textContent==='Read via Bravo');
   assert.match(await page.textContent('#Sales small'),/Owner Bravo/);
@@ -44,7 +44,7 @@ export async function checkCluster(page,base) {
   await page.click('#feed');
   await page.click('#add');
   await wait(()=>document.querySelector('#ready').textContent==='3 of 3 online');
-  await seen('rebuilt Units');
+  await seen('Charlie took over Units');
   await atRest();
   await page.click('#next');
   assert.equal(page.workers().length,3);
@@ -60,6 +60,17 @@ export async function checkCluster(page,base) {
   await wait(()=>document.querySelector('#ready').textContent==='3 of 3 online');
   await page.click('#add');
   await wait(()=>document.querySelector('#ready').textContent==='4 of 4 online');
+  // The fourth worker has no publication assignment. It still computes
+  // both views, and the lab checks those results against the reference.
+  const allCurrent=()=>wait(()=>[...document.querySelectorAll('.node .position')].every(el=>{
+    const count=parseInt(document.querySelector('#input').textContent);
+    return el.textContent==='Both views · '+count+'/'+count;
+  }));
+  await allCurrent();
+  const position=await currentOrder();
+  await page.waitForFunction(n=>parseInt(document.querySelector('#input').textContent)>n,position);
+  await allCurrent();
+  assert.equal(await page.textContent('[data-label="Delta"] .role'),'Replica');
   for(const width of [320,375,680,720,901,1024,1280])await checkWidth(width);
   const owner=async name=>(await page.textContent('#'+name+' small')).split('Owner ')[1];
   const former=await owner('Sales');

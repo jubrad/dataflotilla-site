@@ -60,7 +60,7 @@ async function launch(node){
   node.lastBeat=null;
   balance=true;
   nextRead=0;
-  node.recovering=new Set();
+  node.position=0;
   node.worker=new Worker('./cluster-node.js?v='+__WORKER__,{name:node.id});
   await send(node,'start',{id:node.id,module,key});
   node.mode='online';
@@ -145,26 +145,23 @@ async function reconcile(){
 }
 
 async function advance(node){
-  node.replay='';
-  for(const change of await send(node,'advance')){
+  const {changes,position,values}=await send(node,'advance');
+  if(position<node.position||names.some((name,i)=>values[i]!==expected[name][position]))
+    throw Error(node.label+' computed an incorrect replica at order '+position);
+  node.position=position;
+  for(const change of changes){
     const {name,from,results}=change;
     if(change.fenced){
       log(node.label+' discarded its stale '+name+' assignment.'+(change.rejected?' Storage rejected the write.':''));
       if(attempt?.node===node)attempt.fenced=name;
-    }else if(change.replay){
-      node.replay='Replayed '+change.replay+' / '+state.jobs[name].offset;
-      if(change.replay===state.jobs[name].offset)log(node.label+' rebuilt '+name+' through order '+change.replay+'.');
+    }else if(change.takeover){
+      log(node.label+' took over '+name+' after order '+change.takeover+'.');
     }else{
       if(from!==checked[name])throw Error(name+' skipped or repeated a position');
       for(const total of results){
         if(total!==expected[name][++checked[name]])throw Error(name+' total diverged at '+checked[name]);
       }
-      if(node.recovering?.has(name)){
-        log(name+' caught up on '+node.label+' through order '+checked[name]+'.');
-        node.recovering.delete(name);
-      }
     }
-    if(change.replay)node.recovering.add(name);
   }
 }
 
@@ -214,9 +211,9 @@ const ticker=setInterval(pulses,100);
 const experiments=[
   ['Share the work','','Add a node','add'],
   ['Lose the scheduler','Kill the scheduler. The other nodes elect a successor. If the scheduler held no views, both totals can keep changing throughout the election.','Kill scheduler','kill'],
-  ['Move a live view','Pause the Sales owner. Watch its last total stay readable as orders arrive. After three seconds, a replacement can replay the journal and catch up.','Pause Sales owner','pause'],
+  ['Move a live view','Pause the Sales owner. Watch its last total stay readable as orders arrive. After three seconds, another replica can publish the missing totals.','Pause Sales owner','pause'],
   ['Bring back an old owner','Resume a paused node after Sales has moved. The old assignment has expired. The new publisher keeps its job.','Resume node','resume'],
-  ['Plan a handoff','Drain the Units owner. Its replacement takes ownership before the old worker shuts down. Restart the node to bring it back as a standby.','Drain Units owner','drain'],
+  ['Plan a handoff','Drain the Units owner. Its replacement takes ownership before the old worker shuts down. Restart the node to rebuild its local views.','Drain Units owner','drain'],
 ];
 function target(){
   if(!state)return;
@@ -230,9 +227,9 @@ function target(){
 function observation(){
   if(experiment===0){
     if(!active().length)return 'Start a node to serve the saved totals and catch up on new orders.';
-    if(active().length===1)return active()[0].label+' runs both views and serves every read. Add a node to split the views and watch reads rotate between workers.';
-    if(active().length===2)return 'Each node can maintain one view and serve reads for either. Add a third to move both views off the scheduler.';
-    return 'One worker maintains each view. Every online node can read either result. Try an election while the publishers keep working.';
+    if(active().length===1)return active()[0].label+' runs both views and serves every read. Add a node to replicate both views and share publishing and reads.';
+    if(active().length===2)return 'Both nodes compute both views. Each publishes one. Add a third to move publication off the scheduler.';
+    return 'Every node computes both views and serves reads. The role labels show who schedules work and publishes each view. Try an election.';
   }
   if(!attempt){
     if(experiment===3&&!target())return 'Pause the Sales owner and wait for Sales to move. Then resume the old worker to see why a stale result cannot replace a newer one.';
@@ -247,11 +244,11 @@ function observation(){
       return 'Term '+state.term+' replaced term '+term+'. '+(find(state.leader)?.label??'A new node')+' won the election. Only views that lost their owner need to move.';
     case 2:
       if(sales.owner===id)return node.mode==='paused'?'Orders keep arriving. The last Sales total stays readable while the scheduler waits to see if '+node.label+' returns.':'Sales still has its original owner. A short pause does not require a handoff.';
-      return (find(sales.owner)?.label??'A replacement')+' took Sales revision '+sales.revision+'. '+(sales.offset<state.orders.length?'Watch the gap shrink as it replays orders.':'Sales has caught up. The previous owner’s claim has expired.');
+      return (find(sales.owner)?.label??'A replacement')+' took Sales revision '+sales.revision+'. '+(sales.offset<state.orders.length?'Watch the gap shrink as it publishes the missing totals.':'Sales has caught up. The previous owner’s claim has expired.');
     case 3:
       return attempt.fenced?node.label+' discarded its old '+attempt.fenced+' assignment. Only the worker with the current revision can publish.':node.label+' rejoined. It must check who owns each view before publishing.';
     case 4:
-      return node.mode==='offline'?node.label+' stopped after handing off its roles. Restart it to add a standby.':'The scheduler moves work off '+node.label+' before shutting it down.';
+      return node.mode==='offline'?node.label+' stopped after handing off its roles. Restart it to rebuild both views.':'The scheduler moves work off '+node.label+' before shutting it down.';
   }
 }
 function lesson(){
@@ -306,10 +303,11 @@ function render(){
     el.dataset.mode=mode;
     const jobs=names.filter(name=>state.jobs[name].owner===id);
     const roles=[...(state.leader===id?['Scheduler']:[]),...jobs];
-    el.querySelector('.role').textContent=mode==='offline'?'Offline':roles.join(' · ')||'Serving only';
+    el.querySelector('.role').textContent=mode==='offline'?'Offline':roles.join(' · ')||'Replica';
     const detail=jobs.map(name=>name+' r'+state.jobs[name].revision).join(' · ');
     el.querySelector('small').textContent=mode==='paused'?'Paused':mode==='draining'?'Draining':
-      mode==='offline'?'Worker stopped':n.replay||detail||(state.leader===id?'Term '+state.term:'Available');
+      mode==='offline'?'Worker stopped':detail||(state.leader===id?'Term '+state.term:'No publish claim');
+    el.querySelector('.position').textContent=mode==='offline'?'': 'Both views · '+n.position+'/'+count;
     const served=reads.filter(reader=>reader===label).length;
     const bar=el.querySelector('progress');
     bar.max=reads.length||1;
