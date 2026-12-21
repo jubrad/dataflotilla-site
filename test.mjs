@@ -206,7 +206,7 @@ try {
       await page.setViewportSize({width,height:800});
       for(const open of [false,true]){
         for(const id of views) await selectFormat(id,Number(open));
-        await page.locator('details').evaluateAll((ds,state)=>ds.forEach(d=>d.open=state),open);
+        await page.locator('.story details').evaluateAll((ds,state)=>ds.forEach(d=>d.open=state),open);
         const stops=await page.locator('.story section').evaluateAll(nodes=>nodes.map(s=>{
           const pin=s.querySelector('.pin').getBoundingClientRect();
           const content=s.querySelector('.copy').getBoundingClientRect();

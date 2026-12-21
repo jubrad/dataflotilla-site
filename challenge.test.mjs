@@ -207,6 +207,7 @@ export async function checkChallenges(page,base,requests,shot) {
   await shot('challenges-mobile');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.setViewportSize({width:1340,height:962});
-  await page.click('a[href="./cafe.html"]');
+  await page.click('.site-nav summary');
+  await page.click('.site-nav a[href="./cafe.html"]');
   await page.waitForSelector('#state.ready');
 }

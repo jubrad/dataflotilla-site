@@ -9,7 +9,9 @@ export async function checkWorkspace(page,base,requests,shot) {
     await idle();
     assert.equal(await page.isVisible('#failure'),expectError,await page.textContent('#failure'));
   };
-  await page.click('a.mode');
+  await page.click('header .compact summary');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.click('header .compact a[href="./database.html"]');
   await page.waitForSelector('#state.ready');
   assert.equal(page.url(),new URL('database.html',base).href);
   assert.equal(await page.textContent('#count'),'0 objects');

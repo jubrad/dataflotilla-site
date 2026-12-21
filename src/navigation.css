@@ -1,10 +1,3 @@
-header .wrap{flex-direction:row;align-items:center}
-header nav.site-nav{display:flex;align-items:center;gap:3px;justify-content:center}
-header .site-nav a,header #help{background:transparent;border:none;font:600 14px system-ui;color:var(--green);text-decoration:none;border-radius:8px;padding:8px 12px;white-space:nowrap}
-header .site-nav a:hover,header #help:hover:enabled{background:#f1f6f0;text-decoration:none}
-header .site-nav a[aria-current]{background:#dff1e8;color:#115340}
-header #help{border:1px solid #cad5ce}
-header .head-actions{gap:14px}
 dialog{width:min(595px,94vw);max-height:87dvh;border:0;border-radius:16px;padding:24px;font:15px/1.48 system-ui;color:var(--ink)}
 dialog::backdrop{background:#10292180}
 dialog form{float:right}
@@ -15,32 +8,73 @@ dialog ol{padding-left:21px}
 dialog summary{cursor:pointer;font-weight:650}
 dialog details{padding:13px 0 0;margin-top:15px;border-top:1px solid var(--line)}
 dialog details p{font-size:14px}
-.walk{display:flex;gap:6px;align-items:center;justify-content:space-between;background:var(--paper);border-radius:10px;padding:14px 10px;margin:16px 0;font-size:13px;text-align:center;color:var(--green)}
-.walk span{flex:1;font-weight:650}
-.walk small{font:12px/1.4 var(--mono);margin-top:3px}
-@media(max-width:1210px){header .site-nav a,header #help{font-size:13px;padding:7px 9px}header .head-actions{gap:8px}header .head-actions #state{font-size:0}header .head-actions #state:before{margin:0}}
-@media(max-width:959px){
-  header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:9px}
-  header .site-nav{order:3;width:100%}
-  header .site-nav a{flex:1;text-align:center}
+header{position:relative;z-index:21}
+header .wrap,.head-actions,.site-nav,.strip,.pager,.book-end{display:flex;align-items:center}
+header .wrap{flex-direction:row;justify-content:flex-start;gap:clamp(22px,4vw,70px)}
+.head-actions{margin-left:auto;gap:12px}
+.site-nav{gap:5px}
+.site-nav>a,.dropdown summary,#help{padding:9px 13px;background:transparent;border:none;color:var(--green);font:600 14px system-ui;border-radius:8px;white-space:nowrap;text-decoration:none}
+#help{border:1px solid #cad5ce}
+details.dropdown{position:relative;flex:none}
+.dropdown summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+.dropdown summary::-webkit-details-marker{display:none}
+.dropdown summary::after{content:"";width:6px;height:6px;border-right:1.6px solid;border-bottom:1.6px solid;transform:translateY(-2px) rotate(45deg)}
+.dropdown[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.dropdown .options{position:absolute;z-index:5;top:calc(100% + 9px);left:0;background:white;border:1px solid var(--line);border-radius:13px;box-shadow:0 12px 40px #0c36261c;min-width:300px;padding:7px;max-height:calc(100dvh - 110px);overflow:auto}
+.options a{display:block;font:600 15px/1.4 system-ui;padding:10px 13px;border-radius:7px;text-decoration:none}
+.options small{margin-top:2px;font-size:13px}
+.options b,.strip b{font:600 11px/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:#487268}
+.options b{display:block;padding:15px 13px 4px;border-top:1px solid var(--line);margin-top:6px}
+header :is(a:not(.brand),summary,#help):hover,.options a:hover,.dropdown[open]>summary{background:#f1f6f0;text-decoration:none}
+header [aria-current],header .selected,.options [aria-current]{background:#e0f2e9;color:#125846}
+.compact{display:none}
+.chapters{position:sticky;top:0;z-index:12;background:#fff;border-bottom:1px solid #d8e2dc}
+.strip,.pager,.book-end.wrap{width:min(1060px,90%);margin-inline:auto}
+.strip{gap:clamp(20px,3vw,48px)}
+.strip b{margin-right:auto}
+.strip a,.chapters .compact summary{font:600 14px/1.4 system-ui;padding:15px 0;text-decoration:none;color:#496860}
+.strip a[aria-current]{box-shadow:inset 0 -3px #186553;color:#104c40}
+.strip a:hover{color:#111}
+.chapters span{font:600 12px var(--mono);color:#62847a;margin-right:9px}
+.strip a[aria-current] span{color:#ad541b}
+.pager{justify-content:space-between;gap:20px;padding-block:26px;border-top:1px solid #c7d9d0}
+.pager a{font:normal clamp(21px,2.3vw,29px)/1.15 Georgia,serif;text-decoration:none}
+.pager a:last-child{margin-left:auto;text-align:right}
+.pager small{font:600 13px/1.6 system-ui;color:#41756a;margin-bottom:4px}
+.pager a:hover{text-decoration:underline;text-underline-offset:4px}
+.book-end.wrap{flex-direction:row;margin-top:0;gap:18px;padding:20px 0;justify-content:flex-end}
+.book-end a:first-child{margin-right:auto;font-weight:650}
+body:has(.chapters){height:auto;display:block}
+body:has(.chapters) :is(main,.story) [id]{scroll-margin-top:72px}
+@media(max-width:1100px){
+  .site-nav>a,.dropdown summary,#help{font-size:13px;padding:8px 10px}
+  .head-actions{gap:8px}
+  header .head-actions #state{font-size:0}
+  header .head-actions #state:before{margin:0}
+}
+@media(max-width:910px){
+  .site-nav,.strip{display:none}
+  .compact{display:block}
+  header .wrap{height:62px;gap:6px}
+  .compact .options{left:auto;right:0;width:min(340px,92vw);min-width:0}
+  .chapters .compact{width:92%;margin:auto}
+  .chapters .compact summary{padding:12px 0}
+  .chapters .options{top:100%}
 }
 @media(max-width:590px){
-  header .site-nav a,header #help{font-size:12px;padding:7px 5px}
   header .brand{font-size:18px;gap:6px}
   header .brand img{width:32px}
-  header .head-actions button{font-size:12px;padding:7px}
+  header .head-actions button,#help,.head-actions summary{font-size:13px;padding:8px}
   header .head-actions{gap:5px}
-  header nav.site-nav{gap:0}
-  dialog{padding:18px}
-  .walk small{font-size:10px}
-}
-@media(max-width:405px){
-  header .site-nav a{font-size:11px;padding-inline:2px}
   header .head-actions #reset{font-size:0}
   header .head-actions #reset:after{content:'↺';font-size:16px;line-height:1}
+  dialog{padding:18px}
+  .book-end.wrap{font-size:11px;gap:10px}
 }
-@media(max-width:520px){
-  header .site-nav a{white-space:normal;line-height:1.2;padding-inline:2px}
-  header .site-nav{align-items:stretch}
-  header .head-actions>a{font-size:13px}
+@media(max-width:405px){
+  .brand img{width:30px}
+  header .brand{font-size:16px;gap:4px}
+  header #help{font-size:0}
+  header #help:after{content:'?';font:650 15px system-ui}
+  header .head-actions summary{padding-inline:5px}
 }

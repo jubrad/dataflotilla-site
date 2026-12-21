@@ -1,6 +1,18 @@
 # Skiff · A streaming database built on Flotilla
 
-[How Skiff works](https://jubrad.github.io/dataflotilla-site/how.html) shows how a SQL application uses Flotilla to keep a view current. Open the [subscription example](https://jubrad.github.io/dataflotilla-site/how.html#replay), add two items, reload, then reopen and catch up one batch at a time. Challenge instructions are under **Challenge help**.
+**Skiff is a streaming SQL database.** Define a view once, and Skiff keeps the answer current as the underlying data changes. Flotilla supplies the storage, computation and serving tools used to build Skiff.
+
+## How it works
+
+1. [What is Skiff?](https://jubrad.github.io/dataflotilla-site/how.html) follows a customer adding one item to an order.
+2. [Life of a query](https://jubrad.github.io/dataflotilla-site/lifecycle.html) traces that order through the compiler and runtime.
+3. [Running Skiff](https://jubrad.github.io/dataflotilla-site/running.html) explains how the browser engine and a server handle the same view.
+
+The chapters are readable without downloading WebAssembly. Open **Playgrounds** for the interactive examples. The challenges have their own **Challenge help**.
+
+## Subscription replay
+
+In [Subscription replay](https://jubrad.github.io/dataflotilla-site/replay.html), add two items, reload, then reopen and catch up one batch at a time.
 
 Only this example uses the experimental browser host in [persistent.mjs](vendor/persistent.mjs). It saves the SQL journal and view batches together in IndexedDB and stores the example reader’s total and cursor together in local storage. Reopening rebuilds the view by replaying the journal. Use a single tab. **Clear example** removes this example’s state. The ordinary SQL workspace and café remain in memory.
 
@@ -134,11 +146,11 @@ ORDER BY revenue DESC
 
 Press **Run query** or **Ctrl/⌘ + Enter**. The read-only editor accepts a single `SELECT` or `VALUES` statement. Results show up to 100 weighted rows at the displayed epoch. They stay fixed while orders change. Run the query again to refresh, or replace the view to clear the snapshot. The same shortcut in the view editor applies your definition.
 
-## How it works
+## Inside the café demo
 
 A dedicated [browser worker](src/worker.js) loads the full embedded SQL engine as WebAssembly. In café mode it creates an in-memory table called `orders(drink TEXT PRIMARY KEY, units BIGINT NOT NULL, price BIGINT NOT NULL)`. Prices are whole dollars. The editor supplies the query in `CREATE MATERIALIZED VIEW sales AS …`.
 
-Dataflotilla compiles the view into Differential Dataflow IR and keeps the graph running on a single Timely worker. Each edit to an order executes a SQL update. The [UI](src/app.js) builds the current result from one subscription snapshot and subsequent signed changes. Its weight column counts copies of each row. The change stream shows the most recent 30 entries. A write can advance the epoch with no change to the result.
+The embedded Skiff engine compiles the view into Differential Dataflow IR and keeps the graph running on a single Timely worker. Each edit to an order executes a SQL update. The [UI](src/app.js) builds the current result from one subscription snapshot and subsequent signed changes. Its weight column counts copies of each row. The change stream shows the most recent 30 entries. A write can advance the epoch with no change to the result.
 
 Applying a definition starts a fresh connection with the current orders. An invalid definition leaves the previous view running. Reloading the page discards all data. After the initial download, queries and data stay in the browser. No database server, account or cross-origin isolation is required.
 

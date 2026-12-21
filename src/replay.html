@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
+<title>Subscription replay · Dataflotilla</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./replay.css">
+<script defer src="./replay.js"></script>
+</head>
+<body>
+<!-- header -->
+<main class="wrap">
+<div class="intro"><div><p class="eyebrow">Playgrounds &nbsp; / &nbsp; Browser storage</p>
+<h1>Subscription replay</h1></div></div>
+<section id="replay">
+<h2>What if the reader falls behind?</h2>
+<p>Order 1 starts with two items at $5 each. Open the example and add an item. Skiff removes the $10 row and adds a $15 row. A sink saves both changes together, even if the reader is offline. This example uses a browser-only version of the sink command.</p>
+<pre><code>CREATE MATERIALIZED VIEW totals AS
+  SELECT id, units * price AS total FROM orders;
+
+CREATE SINK receipts FROM totals INTO PERSIST;</code></pre>
+<div class="dock">
+<div><span class="eyebrow">Order 1 · Live total</span><strong id="total">—</strong><button id="add" disabled>Add one item</button></div>
+<div><span class="eyebrow">Reader · Last applied</span><strong id="read">—</strong><button id="pull" disabled>Read next batch</button></div>
+</div>
+<p id="message" role="status">This example saves its orders, changes and reader position in this browser.</p>
+<div class="actions"><button id="start">Open example</button><button id="clear">Clear example</button></div>
+<p>Add a few more items, then reload and reopen the example. Read one batch at a time to catch up. Each batch ends at a progress position. Save that position with your result so you know exactly where to resume.</p>
+</section>
+</main>
+<!-- footer -->
+</body></html>

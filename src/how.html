@@ -2,62 +2,56 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
-<title>How Skiff works · Dataflotilla</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Skiff is a streaming SQL database. See how a materialized view keeps an order total current as the order changes.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+<title>What is Skiff? · Dataflotilla</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./how.css">
-<script defer src="./how.js"></script>
 </head>
 <body>
 <!-- header -->
-<main class="wrap">
-<section class="mast">
-<div><p class="eyebrow">How it works &nbsp; / &nbsp; The streaming database</p>
-<h1>Skiff runs on Flotilla</h1>
-<p>Write a query once and watch the answer change as new rows arrive. Skiff is the SQL database. Flotilla is the platform underneath it.</p>
-<a href="#replay">Try a live subscription ↓</a> <a href="./lifecycle.html">Trace a query →</a></div>
-<img src="./surface.svg" width="640" height="350" alt="">
+<main class="book">
+<section class="opening">
+<div class="spread">
+<div>
+<p class="kicker">Chapter 01 &nbsp; / &nbsp; The database</p>
+<h1>What is Skiff?</h1>
+<p class="lead">Skiff is a streaming SQL database. You write a query once, and Skiff keeps the answer up to date as the data changes.</p>
+<p>Skiff is built on Flotilla, a platform for applications that process changing data. Flotilla runs the computation and delivers the updates.</p>
+</div>
+<figure class="ticket">
+<figcaption>Order 01 <span>$5 per item</span></figcaption>
+<div class="order"><span>Before</span><span class="items" aria-hidden="true"><i></i><i></i></span><span>2 items</span><strong>$10</strong></div>
+<div class="order now"><span>After</span><span class="items" aria-hidden="true"><i></i><i></i><i></i></span><span>3 items</span><strong>$15</strong></div>
+<p>One more item changes one total.</p>
+</figure>
+</div>
 </section>
-<section class="build">
-<div><p class="eyebrow">01 &nbsp; / &nbsp; Building a database</p><h2>What does each part do?</h2>
-<p>Suppose a shop needs a running total for each order. In Skiff you create a table, insert orders and define a materialized view. Skiff keeps the definition so you can read the latest totals by name.</p>
-<p>Skiff hands the query and column types to DD Toolkit. The compiler checks the math and produces a graph of operations called DDIR. The graph says which input to read, how to compute each total and where to send the answer.</p>
-<p>Flotilla connects the graph to data and runs it. A different app could use those same parts to transform a Kafka stream or keep a search index up to date. It could supply its own graph and skip SQL entirely.</p></div>
-<figure><figcaption>Inside a running Skiff view</figcaption>
-<div class="layer"><b>Skiff</b><span>SQL session · tables · named views</span></div>
-<small>↓ &nbsp; Query and schemas</small>
-<div class="layer"><b>DD Toolkit</b><span>Check types · compile a graph</span></div>
-<small>↓ &nbsp; DDIR and input bindings</small>
-<div class="layer ocean"><b>Flotilla</b><span>Connect inputs · run Differential · publish changes</span></div>
-<small>↓ &nbsp; Signed rows and progress</small>
-<div class="layer"><b>Your app</b><span>Read a snapshot or follow changes</span></div>
+<section class="spread lesson">
+<div>
+<h2>What stays up to date?</h2>
+<p>Imagine an order screen in a shop. A customer adds a third $5 item. The screen should show $15 as soon as the order changes.</p>
+<p>A <code>SELECT</code> gives you the answer at the moment you ask. If you want Skiff to keep track of the answer, save that query as a <strong>materialized view</strong>.</p>
+</div>
+<figure class="sql">
+<figcaption>SQL &nbsp; / &nbsp; Order totals</figcaption>
+<pre><code><b>CREATE MATERIALIZED VIEW</b> totals <b>AS</b>
+<b>SELECT</b> id, units * price <b>AS</b> total
+<b>FROM</b> orders
+<b>WHERE</b> units &gt; 1;</code></pre>
 </figure>
 </section>
-<section id="replay">
-<p class="eyebrow">02 &nbsp; / &nbsp; Try it in this browser</p><h2>What if the reader falls behind?</h2>
-<p>Order 1 starts with two items at $5 each. Open the example and add an item. Skiff removes the $10 row and adds a $15 row. A sink saves both changes together, even if the reader is offline. This example uses a browser-only version of the sink command.</p>
-<pre><code>CREATE MATERIALIZED VIEW totals AS
-  SELECT id, units * price AS total FROM orders;
-
-CREATE SINK receipts FROM totals INTO PERSIST;</code></pre>
-<div class="dock">
-<div><span class="eyebrow">Order 1 · Live total</span><strong id="total">—</strong><button id="add" disabled>Add one item</button></div>
-<div><span class="eyebrow">Reader · Last applied</span><strong id="read">—</strong><button id="pull" disabled>Read next batch</button></div>
-</div>
-<p id="message" role="status">This example saves its orders, changes and reader position in this browser.</p>
-<div class="actions"><button id="start">Open example</button><button id="clear">Clear example</button></div>
-<p>Add a few more items, then reload and reopen the example. Read one batch at a time to catch up. Each batch ends at a progress position. Save that position with your result so you know exactly where to resume.</p>
-</section>
-<section class="compare"><p class="eyebrow">03 &nbsp; / &nbsp; Running Skiff</p><h2>Where does the data live?</h2>
-<div><article><h3>In your browser</h3><p>The SQL workspace and café run the embedded engine in memory. A WebAssembly worker maintains the view as you edit rows. Reloading clears those databases.</p>
-<p>The experiment above also saves a journal and signed batches in IndexedDB. On reopen it replays the writes to rebuild the view. Clearing site data or losing browser storage removes that history.</p></article>
-<article><h3>On a server</h3><p>Skiff can accept PostgreSQL wire connections. Flotilla’s persist layer records committed updates, compute maintains views, and serving lets clients read snapshots or follow changes.</p>
-<p>A persist sink copies a flow’s output to its own collection. Once the sink commits a batch, the upstream dataflow can compact past it even if a reader is still away. The reader saves its own position in the copy and can resume while that history is available.</p></article></div>
-<a href="./database.html#guide">Build your first view →</a> <a href="./lifecycle.html">See the compiler output →</a>
+<section class="lesson reading">
+<h2>What happens on the next edit?</h2>
+<p>The view above lists orders with at least two items. When order 1 goes from two items to three, Skiff replaces its $10 total with $15. The other orders stay put. This is <strong>incremental computation</strong>. For this query, only the edited order needs another multiplication.</p>
+<p>What if the customer returns two items? The order now has just one item. It drops out of the view because it no longer passes the filter.</p>
+<p>An app opening the screen can read all current totals. An app that already has them can follow just the changes.</p>
+<a class="try" href="./lab.html#sql">Try this query in the Flow lab →</a>
 </section>
 </main>
-<footer class="wrap"><span>Skiff · Built on Flotilla</span><a href="./license.txt">Site terms</a><a href="./notices.txt">Third-party notices</a></footer>
-</body></html>
+<!-- footer -->
+</body>
+</html>

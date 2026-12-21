@@ -33,6 +33,7 @@ export async function checkLab(page,shot) {
     await page.keyboard.press('Control+Enter');
   };
   await page.setViewportSize({width:1280,height:720});
+  await page.click('.site-nav summary');
   await page.click('.site-nav a[href="./lab.html"]');
   await ready('DDIR');
   await page.context().setOffline(true);

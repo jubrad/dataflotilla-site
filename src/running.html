@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How Skiff uses Flotilla to run a streaming SQL database, from an embedded browser engine to a server with durable storage.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+<title>Running Skiff · Dataflotilla</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./how.css">
+</head>
+<body>
+<!-- header -->
+<main class="book">
+<section class="opening">
+<div class="spread">
+<div>
+<p class="kicker">Chapter 03 &nbsp; / &nbsp; The platform</p>
+<h1>Running Skiff</h1>
+<p class="lead">Skiff gives you tables, SQL and views. What has to happen underneath to keep a view current when nobody has the order screen open?</p>
+<p>Flotilla separates the work of saving changes, computing results and answering requests. The computation can keep running between reads.</p>
+</div>
+<figure class="stack">
+<figcaption>One order on a Skiff server</figcaption>
+<ol>
+<li><b>Skiff</b>Accept the edit to order 1.</li>
+<li><b>Storage</b>Record the new quantity of 3.</li>
+<li><b>Compute</b>Replace the $10 total with $15.</li>
+<li><b>Serving</b>Return $15 when the screen opens.</li>
+</ol>
+</figure>
+</div>
+</section>
+<section class="reading lesson">
+<h2>What runs in this tab?</h2>
+<p>The SQL workspace uses an embedded build of the database engine. The browser runs it in a background worker using WebAssembly. It compiles SQL, holds the tables in memory and updates views on one worker. Your queries and rows stay on your device.</p>
+<p>Reload the SQL workspace and you get an empty database. There’s no server keeping those tables alive after the tab closes.</p>
+</section>
+<section class="reading lesson">
+<h2>What changes on a server?</h2>
+<p>A server can accept connections from clients such as <code>psql</code> over the PostgreSQL wire protocol. Skiff handles the SQL session. DD Toolkit turns a query into a graph, and Flotilla connects it to the input data.</p>
+<p>For a durable view, Flotilla records input changes in its storage layer, <strong>Persist</strong>. Compute workers maintain the view and save output changes along with the input position they reached. If a worker stops, its replacement can rebuild from stored data.</p>
+<p>The serving layer can still return the last saved total while compute recovers. A client that needs to see a particular edit must wait until the view has processed it.</p>
+</section>
+<section class="reading lesson">
+<h2>Could another app use Flotilla?</h2>
+<p>Yes. A warehouse service could read orders from Kafka, calculate how many items to pack and send the result to a dispatch system. It could supply a graph directly and reuse the same storage and compute layers without offering SQL to its users.</p>
+</section>
+</main>
+<!-- footer -->
+</body>
+</html>
