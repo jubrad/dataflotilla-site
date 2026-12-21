@@ -10,6 +10,14 @@
 
 The chapters are readable without downloading WebAssembly. Open **Playgrounds** for the interactive examples. The challenges have their own **Challenge help**.
 
+## Challenge guides
+
+[SQL](https://jubrad.github.io/dataflotilla-site/guide-sql.html) · [DDIR](https://jubrad.github.io/dataflotilla-site/guide-ddir.html) · [Rust](https://jubrad.github.io/dataflotilla-site/guide-rust.html) · [Python](https://jubrad.github.io/dataflotilla-site/guide-python.html)
+
+Open the guide next to the return columns to see a related example in a new tab. Each language covers the same nine problems with sample inputs and results before and after a write. Switch languages to compare approaches without losing your place. Rust and Python use the DD Toolkit query builders.
+
+The static pages share [worked examples](lessons.mjs). `npm test` installs each example in the bundled engine and verifies both snapshots through the challenge checker. The scored streams and their reference answers are separate.
+
 ## Subscription replay
 
 In [Subscription replay](https://jubrad.github.io/dataflotilla-site/replay.html), add two items, reload, then reopen and catch up one batch at a time.

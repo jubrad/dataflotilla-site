@@ -347,6 +347,11 @@ function choose(force=false) {
   $('guidance').hidden=true;
   $('guidance').parentElement.scrollTop=0;
   $('hint').textContent='Hint';
+  for(const link of document.querySelectorAll('.language-guide')) {
+    link.href='./guide-'+language+'.html#'+task.id;
+    link.textContent=languages[language]+' guide ↗';
+    link.title='Open the '+languages[language]+' guide in a new tab';
+  }
   $('goal').textContent='Return  '+task.columns.join(' · ');
   $('epoch').textContent='Loading';
   for(const id of ['pairs','sources','expected','actual','matched','different','mutation']) $(id).replaceChildren();

@@ -7,7 +7,7 @@ import {parser as rust} from '@lezer/rust';
 import {parser as python} from '@lezer/python';
 import {sql,PostgreSQL} from '@codemirror/lang-sql';
 
-const modes={
+export const modes={
   python:LRLanguage.define({parser:python}),rust:LRLanguage.define({parser:rust}),
   sql:sql({dialect:PostgreSQL}),
   ddir:StreamLanguage.define({
@@ -16,7 +16,7 @@ const modes={
       if(s.match('--')){s.skipToEnd();return 'comment';}
       if(s.match(/^"(?:[^"\\]|\\.)*"/)) return 'string';
       if(s.match(/^(let|input|output|enum|call|set|loop|region)\b/)) return 'keyword';
-      if(s.match(/^(map|filter|distinct|join|arrange|reduce|mul|add|sub|gt|lt|eq|negate)\b/)) return 'propertyName';
+      if(s.match(/^(map|filter|distinct|join|arrange|reduce|mul|add|sub|gt|lt|eq|negate|fold_add|enlist|le|ge|ne)\b/)) return 'propertyName';
       if(s.match(/^\d+/)) return 'number';
       if(!s.match(/^\w+/)) s.next();
       return null;

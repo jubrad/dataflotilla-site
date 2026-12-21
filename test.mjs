@@ -1,3 +1,4 @@
+import {checkGuides} from './guides.test.mjs';
 import {checkHow} from "./how.test.mjs";
 import {checkLanguageSwitch} from './languages.test.mjs';
 import {checkLab} from './lab.test.mjs';
@@ -240,9 +241,10 @@ try {
     await page.click('#step');
     await page.waitForSelector('#inputs tr.touched');
     assert.deepEqual(await page.locator('#changes tbody td').allTextContents(),['＋1','1 · 15']);
+    await checkGuides(page,base);
     assert.ok(requests.every(url=>url.startsWith(base.href)));
     assert.deepEqual(errors,[]);
-    console.log('Passed Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
+    console.log('Passed language guides, Flow lab, streaming challenges, café, blank database, offline SQL, guided tour, subscriptions and mobile reset on '+base);
   } catch (e) {
     console.error(errors,(await page.locator('body').innerText()).slice(0,1000));
     throw e;

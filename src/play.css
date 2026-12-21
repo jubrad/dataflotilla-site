@@ -17,7 +17,7 @@
 .story h2,dialog h2{font:normal clamp(26px,2.3vw,38px)/1.1 Georgia,serif;letter-spacing:-.04em}
 .story p{font-size:15px;color:#614831;margin-top:10px}
 #guidance{font-size:14px;color:#78441e}
-#goal{margin-top:auto;font:600 13px/1.45 var(--mono);padding:12px var(--side);color:#6e451f;white-space:pre-wrap;border-top:1px solid #edd7b7}
+.goal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 10px;margin-top:auto;font:600 13px/1.45 var(--mono);padding:12px var(--side);color:#6e451f;white-space:pre-wrap;border-top:1px solid #edd7b7}
 .tools{gap:7px}
 .tools button,#next{padding:6px 10px;font-size:13px}
 .editor .tools button{background:#21483f;color:white;border-color:#517064}
@@ -61,7 +61,7 @@ dialog ol{padding-left:21px}
 }
 @media(max-height:740px),(max-width:1130px){
   .story p{font-size:14px;line-height:1.4;margin-top:7px}
-  #goal{padding-block:8px}
+  .goal{padding-block:8px}
   #sources td,#sources th{padding-block:4px}
   #output td{padding-block:7px}
   .legend{gap:9px;font-size:12px}
@@ -156,3 +156,5 @@ dialog ol{padding-left:21px}
   #code{flex:none;height:210px}
   .editor .heading{flex-wrap:wrap;gap:7px}
 }
+
+.language-guide{font:650 14px/1.4 system-ui;white-space:nowrap;text-underline-offset:3px}

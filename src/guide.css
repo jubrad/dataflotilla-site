@@ -1,0 +1,78 @@
+body{display:block;height:auto;background:#fffefa;color:#153c35}
+.guide-wrap{width:min(1060px,92%);margin:auto}
+.bar{background:white;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.bar .guide-wrap,.tabs,.lesson-nav{display:flex;align-items:center;justify-content:space-between}
+.bar .guide-wrap{min-height:56px}
+.guide-title{font:normal 23px Georgia,serif;letter-spacing:-.035em;text-decoration:none}
+.tabs{gap:4px}
+.tabs a,.topics a{font:600 14px/1.45 system-ui;text-decoration:none;padding:8px 14px;border-radius:8px}
+.tabs a:hover,.topics a:hover{background:#f0f5ef}
+.tabs [aria-current],.tabs [aria-current]:hover{background:#16483d;color:white}
+main.guide-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start;gap:clamp(32px,6vw,80px)}
+.topics{margin-top:26px;display:grid;position:sticky;top:84px;max-height:calc(100dvh - 98px);overflow:auto}
+.topics a{font-weight:500;padding:9px 12px}
+.topics a:first-child,.topics a:last-child{font-weight:650}
+.topics [aria-current]{background:#ddf1e8;color:#085443;font-weight:650}
+.topics span,.options span{font:600 12px var(--mono);margin-right:10px;color:#597d74}
+article{min-width:0;font-size:16px;line-height:1.6;color:#38594f}
+section{scroll-margin-top:58px;padding:34px 0 44px;border-bottom:1px solid var(--line)}
+section:last-child{min-height:calc(100dvh - 130px);border:none}
+h1,h2{font-family:Georgia,serif;line-height:1.1;font-weight:400;letter-spacing:-.04em;margin:8px 0 12px;color:#103a30}
+h1{font-size:clamp(46px,6vw,70px)}
+h2{font-size:clamp(32px,4vw,46px)}
+.question{font-size:clamp(18px,2vw,21px);color:#1b4037;line-height:1.4;margin-bottom:18px}
+article a{font-size:14px;font-weight:620;text-underline-offset:4px}
+dl{background:#f3f7f2;border-radius:14px;margin:22px 0;padding:20px 24px}
+dt{font-weight:650;color:#1b4037}
+dd{margin:2px 0 0}
+dd+dt{margin-top:12px}
+.snippet{background:#10342e;border-radius:14px;color:white;margin-bottom:18px;position:relative}
+.snippet button{position:absolute;right:10px;top:10px;border:1px solid #497168;background:#235046;color:white;font-size:12px;padding:5px 9px}
+.snippet button:hover:enabled{background:#38695c}
+pre{padding:22px 83px 22px 22px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;margin:0;font:14px/1.65 var(--mono);tab-size:2}
+pre code{font:inherit}
+.tok-keyword,.tok-typeName{color:#ffc084}
+.tok-string,.tok-number,.tok-bool{color:#ade9c1}
+.tok-propertyName,.tok-operator{color:#a8d6ff}
+figure{margin:22px 0 0;background:white;border:1px solid #dce5dc;border-radius:14px;overflow:hidden}
+figcaption{background:#edf6ef;font-weight:650;color:#1c5548;font-size:15px;padding:12px 18px}
+.sample{display:grid;grid-template-columns:1fr 2fr;gap:20px;padding:16px 18px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.sources table+table{margin-top:12px}
+caption{text-align:left;color:#4c6d64;font:600 13px var(--mono);padding:0 4px 6px}
+table{font-size:13px}
+th,td{padding:4px 5px}
+th{position:static;letter-spacing:0;text-transform:none;font-size:12px}
+.changed{background:#d4f3e3;color:#0a563d}
+figure p{border-top:1px solid #e5ece6;font-size:15px;padding:12px 18px}
+@media(max-width:970px){
+  main.guide-wrap{display:block;max-width:760px}
+  .bar .guide-wrap{max-width:760px}
+  .guide-title,.topics{display:none}
+  .bar .compact{display:block}
+  .bar .compact .options{left:0;right:auto;max-height:calc(100dvh - 135px)}
+}
+@media(max-width:730px){
+  .sample{display:block;padding:12px}
+  .results{margin-top:20px;gap:8px}
+  th,td{padding-inline:3px}
+  .tabs{gap:0}
+  .tabs a,.bar .compact summary{font-size:13px;padding:8px}
+  .lesson-nav a{font-size:13px}
+  .snippet button{position:static;display:block;margin:0 0 0 auto}
+  .snippet button[hidden]{display:none}
+  .snippet{padding:10px}
+  pre{padding:6px 2px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+  dl{padding:15px}
+}
+@media(max-width:390px){
+  .tabs a,.bar .compact summary{padding-inline:5px}
+  table,th{font-size:11px}
+  .lesson-nav a{font-size:12px}
+}
+.patterns{margin-top:18px;border-top:1px solid var(--line)}
+.patterns a{display:grid;grid-template-columns:30% minmax(0,1fr);gap:8px;padding:13px 5px;border-bottom:1px solid var(--line);text-decoration:none}
+.patterns a:hover{background:#edf6ef}
+.patterns code{font:14px/1.55 var(--mono);overflow-wrap:anywhere}
+.results table:first-child .changed{color:#824620;background:#ffefd7}
+@media(max-width:620px){.patterns a{grid-template-columns:1fr}}

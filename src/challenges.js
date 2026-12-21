@@ -293,7 +293,11 @@ export function inputSchemas(task) {
 }
 
 export function install(db,task,program,variant) {
-  const {initial:state,events}=route(task,variant);
+  return installStream(db,task,program,variant,route(task,variant));
+}
+
+// Also exercise the published guide examples with their own small streams.
+export function installStream(db,task,program,variant,{initial:state,events}) {
   // Preserve the original SQL materialized view and subscription path.
   // Non-SQL programs consume the same mutations through the flow reactor.
   const flow=program!==null && typeof program!=='string';

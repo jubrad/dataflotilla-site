@@ -1,4 +1,5 @@
 import {pages, chapters, header, footer} from './shell.mjs';
+import {guides} from './guides.mjs';
 import {article} from './trace.mjs';
 import {build} from 'esbuild';
 import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs';
@@ -16,6 +17,7 @@ const bundle = async (entry,constants={})=>{
 };
 await bundle('replay',{__WASM__:JSON.stringify(hash(wasm))});
 await bundle('shell');
+await bundle('field-guide');
 copyFileSync('LICENSE','dist/license.txt');
 copyFileSync('src/robots.txt','dist/robots.txt');
 const worker = await bundle('worker',{__WASM__:JSON.stringify(hash(wasm))});
@@ -31,11 +33,11 @@ const notices=Object.entries(JSON.parse(read('package-lock.json')).packages)
   .map(([path,dep])=>path.slice(13)+' '+dep.version+'\n'+read(path+'/LICENSE'));
 writeFileSync('dist/notices.txt',[read('vendor/notices.txt'),...notices].join('\n\n'));
 writeFileSync('dist/style.css',read('src/style.css')+'\n'+read('src/navigation.css')+'\n'+read('src/query-path.css'));
-for(const file of ['how.css','replay.css','lifecycle.css','surface.svg','waterline.svg','depths.svg','turn.svg','shoal.svg'])
+for(const file of ['how.css','guide.css','replay.css','lifecycle.css','surface.svg','waterline.svg','depths.svg','turn.svg','shoal.svg'])
   copyFileSync('src/'+file,'dist/'+file);
 
-for(const page of [...Object.keys(pages),...chapters.map(([file])=>file),'replay.html']) {
-  let html=read('src/'+page);
+for(const page of [...Object.keys(pages),...chapters.map(([file])=>file),'replay.html',...Object.keys(guides)]) {
+  let html=guides[page]??read('src/'+page);
   if (page==='lifecycle.html') html=article(html,wasm);
   if (pages[page]) {
     const guide=read('src/help.html')
