@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="See how Dataflotilla compiles a query and keeps its answer up to date. Follow one order through a working example in the Flow lab.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
@@ -16,7 +17,7 @@
 <div id="surface">
   <div class="chart">
     <div class="intro-copy">
-      <p class="bearing">Dataflotilla &nbsp; / &nbsp; How it works</p>
+      <p class="bearing">Skiff &nbsp; / &nbsp; Built on Flotilla</p>
       <h1>Life of a query</h1>
       <p class="lead">A customer adds one more item to an order. How does the total change from 10 to 15 without running the whole query again?</p>
       <nav class="route" aria-label="Query stages">
@@ -48,8 +49,8 @@
       <pre><code><!-- trace:sql --></code></pre>
       <pre tabindex="0" aria-label="installFlow · Request"><code><!-- trace:request --></code></pre>
     </figure>
-    <p>The same SQL can power a report or a live order screen. For the report, the application asks for a one-shot query. For the screen, it asks Dataflotilla to keep the answer up to date.</p>
-    <p>Choose <strong>Request</strong> to see the table definitions that accompany this SQL. To try the live version, <a href="./lab.html#sql" target="_blank" rel="noopener">open Line totals in the Flow lab ↗</a>. The lab runs Dataflotilla in your browser using WebAssembly (Wasm).</p>
+    <p>The same SQL can power a report or a live order screen. For the report, the application asks for a one-shot query. For the screen, it asks Skiff to keep the answer up to date.</p>
+    <p>Choose <strong>Request</strong> to see the table definitions that accompany this SQL. To try the live version, <a href="./lab.html#sql" target="_blank" rel="noopener">open Line totals in the Flow lab ↗</a>. The lab runs the embedded engine in your browser using WebAssembly (Wasm).</p>
   </div>
   <div class="visual">
     <p class="bearing">Flow lab &nbsp; / &nbsp; Line totals</p>
@@ -127,7 +128,7 @@
     <p class="bearing">Execution &nbsp; / &nbsp; Timely Dataflow</p>
     <h2>Run the first batch</h2>
     <p>A graph can run on a single worker or split the work across several. The runtime checks the input types and <strong>installs</strong> the graph by setting up its operations on those workers. Timely Dataflow schedules the operations as work arrives.</p>
-    <p>The workers first need the orders that already exist. A service can read those rows from a snapshot in Dataflotilla’s storage layer, called Persist, and then follow changes from that point onward.</p>
+    <p>The workers first need the orders that already exist. A service can read those rows from a snapshot in Flotilla’s storage layer, called Persist, and then follow changes from that point onward.</p>
     <p>In the Flow lab, the starting rows come from memory. Each order lists <code>id</code>, <code>units</code> and <code>price</code>, in that order.</p>
     <figure class="trace" id="initial">
       <figcaption>advanceFlow · Initial batch</figcaption>
@@ -190,7 +191,7 @@
     <p class="bearing">Serving &nbsp; / &nbsp; Snapshots and changes</p>
     <h2>Read the new answer</h2>
     <p>If you open the order screen now, you need all three totals. That’s a <strong>snapshot</strong>. If you’ve had it open all along, you only need the change to order 1. A <strong>subscription</strong> delivers changes as they happen.</p>
-    <p>For a durable dataflow, Dataflotilla saves each batch of output changes in Persist together with the position it reached in the input. That lets the serving layer tell you whether the screen has caught up with the customer’s latest edit.</p>
+    <p>For a durable dataflow, Flotilla saves each batch of output changes in Persist together with the position it reached in the input. That lets the serving layer tell you whether the screen has caught up with the customer’s latest edit.</p>
     <p>Here’s the complete snapshot the lab gets back after the edit. Order 1 now appears once with a total of 15.</p>
     <figure class="trace" id="second">
       <figcaption>Snapshot after step 1</figcaption>
@@ -216,7 +217,7 @@
 </section>
 <div class="bottom">
   <p>We ran Line totals with the lab’s Wasm engine to capture the messages, graph and results. We captured Program with DD Toolkit and checked that it produces the same graph.</p>
-  <a href="#surface">↑ Back to the surface</a>
+  <a href="#surface">↑ Back to the surface</a> · <a href="./license.txt">Site terms</a>
 </div>
 </div>
 </div>

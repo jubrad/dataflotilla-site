@@ -14,6 +14,6 @@ for (const path of ['/Users/', '/private/var/', '/home/',root,process.env.HOME])
   if (path && path.length > 1 && wasm.includes(path)) throw Error('Local paths in Wasm');
 }
 writeFileSync(dest+'/sql.wasm.gz',gzipSync(wasm,{level:9}));
-copyFileSync('target/dd-embedded/connection.mjs',dest+'/connection.mjs');
+for (const file of ['connection.mjs','persistent.mjs']) copyFileSync('target/dd-embedded/'+file,dest+'/'+file);
 const {notices} = await import(pathToFileURL(resolve('site/notices.mjs')));
 writeFileSync(dest+'/notices.txt', notices(true,false,true).replace(/[ \t\r]+$/gm,'').trimEnd()+'\n');

@@ -1,3 +1,4 @@
+import {checkHow} from "./how.test.mjs";
 import {checkLanguageSwitch} from './languages.test.mjs';
 import {checkLab} from './lab.test.mjs';
 import {checkChallenges} from './challenge.test.mjs';
@@ -168,6 +169,7 @@ try {
     await checkLanguageSwitch(page,base,shot);
     await page.click('#help');
     assert.equal(await page.locator('#directions a[href="./lifecycle.html"]').count(),1);
+    await checkHow(page,base);
     await page.goto(new URL('lifecycle.html',base).href);
     assert.equal(await page.locator('.story section').count(),5);
     const shown=id=>page.locator('#'+id+' pre:visible code');

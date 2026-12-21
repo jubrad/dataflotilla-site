@@ -1,0 +1,42 @@
+main.wrap,footer.wrap{max-width:1030px}
+main{font-size:17px;line-height:1.65}
+main section{padding:clamp(35px,5vw,64px) 0}
+.mast,.build,.compare>div,.dock{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,70px);align-items:center}
+.mast{grid-template-columns:1.2fr 1fr}
+.mast img{width:100%;height:auto}
+.mast p:not(.eyebrow){font-size:clamp(18px,2vw,21px);max-width:42ch}
+h1{font-size:clamp(43px,5.1vw,65px);margin:14px 0}
+main h2{font:normal clamp(32px,3.6vw,43px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:12px 0 20px}
+main p+p{margin-top:14px}
+main p:not(.eyebrow){color:#405952}
+main a{display:inline-block;margin:18px 18px 0 0;font-size:15px;font-weight:650}
+.build{border-top:1px solid var(--line)}
+figure{margin:0;text-align:center;background:#e3f1eb;border-radius:20px;padding:25px}
+figcaption{font-weight:680;margin-bottom:18px}
+.layer{display:grid;background:white;border-radius:12px;padding:12px 8px;font-size:14px}
+.layer b{font-size:17px}
+figure small{padding:10px;font:13px var(--mono)}
+.ocean,#replay{background:#10382f;color:white}
+#replay{border-radius:22px;padding:clamp(22px,4.5vw,60px)}
+#replay p{color:#d3e8de;max-width:75ch}
+#replay .eyebrow{color:#8cdac2}
+pre{background:#0a2923;color:#ffdaab;font:15px/1.6 var(--mono);overflow:auto;border-radius:12px;padding:20px;margin:25px 0}
+.dock{gap:15px}
+.dock div{display:grid;justify-items:start;background:#19483f;padding:22px;border-radius:14px}
+.dock strong{font:normal 45px/1.4 Georgia,serif;margin:6px 0 14px}
+#replay button{background:#ffe3bc;color:#352814;border:0}
+#replay button:hover:enabled{background:#ffcc88}
+#replay button:disabled{opacity:.62}
+#replay #clear{background:none;color:white;border:1px solid #83a69a}
+#replay #message{font:14px/1.55 var(--mono);margin:20px 0;color:white;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 24px}
+.compare>div{align-items:start}
+h3{margin:4px 0 10px}
+@media(max-width:760px){
+  .mast,.build,.compare>div{grid-template-columns:100%}
+  .mast img{max-width:360px;justify-self:center}
+  .dock{grid-template-columns:100%}
+  .dock div{padding:15px}
+  pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+  figure{padding:18px}
+}

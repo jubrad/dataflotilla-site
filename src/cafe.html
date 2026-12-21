@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Try a live SQL materialized view in your browser using Dataflotilla and Differential Dataflow.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'">
@@ -58,8 +59,8 @@ FROM sales;</textarea>
 </div>
 </main>
 <footer class="wrap">
-<details><summary>How does it work?</summary>
-<p>Dataflotilla compiles your SQL into Differential Dataflow IR and installs it on a single Timely worker. Each button changes the quantity of a drink with a SQL UPDATE. Each successful write produces a new logical epoch. The view processes the changes and emits signed rows, including a retraction when a previous result disappears.</p>
+<details><summary>Café demo details</summary>
+<p>Skiff uses DD Toolkit to compile your SQL into Differential Dataflow IR and installs it on a single Timely worker. Each button changes the quantity of a drink with a SQL UPDATE. Each successful write produces a new logical epoch. The view processes the changes and emits signed rows, including a retraction when a previous result disappears.</p>
 <p>The input table is <code>orders(drink TEXT PRIMARY KEY, units BIGINT, price BIGINT)</code>. Prices are whole dollars. Try a grouped aggregate or filter. A materialized view must be unordered and have unique output column names.</p>
 <p>Applying a view definition creates a new in-memory connection with the current orders. The subscription starts with a fresh snapshot. The SQL query box runs a single SELECT or VALUES statement against the current connection. Its result stays fixed while the simulation continues. Run it again for a new snapshot. Reset restores the original orders and SQL. Refreshing discards all data.</p>
 </details>

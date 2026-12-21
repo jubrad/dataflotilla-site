@@ -39,3 +39,8 @@ dialog details p{font-size:14px}
   header .head-actions #reset{font-size:0}
   header .head-actions #reset:after{content:'↺';font-size:16px;line-height:1}
 }
+@media(max-width:520px){
+  header .site-nav a{white-space:normal;line-height:1.2;padding-inline:2px}
+  header .site-nav{align-items:stretch}
+  header .head-actions>a{font-size:13px}
+}

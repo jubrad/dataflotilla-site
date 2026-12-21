@@ -1,4 +1,10 @@
-# Dataflotilla · Live dataflows in your browser
+# Skiff · A streaming database built on Flotilla
+
+[How Skiff works](https://jubrad.github.io/dataflotilla-site/how.html) shows how a SQL application uses Flotilla to keep a view current. Open the [subscription example](https://jubrad.github.io/dataflotilla-site/how.html#replay), add two items, reload, then reopen and catch up one batch at a time. Challenge instructions are under **Challenge help**.
+
+Only this example uses the experimental browser host in [persistent.mjs](vendor/persistent.mjs). It saves the SQL journal and view batches together in IndexedDB and stores the example reader’s total and cursor together in local storage. Reopening rebuilds the view by replaying the journal. Use a single tab. **Clear example** removes this example’s state. The ordinary SQL workspace and café remain in memory.
+
+[Site terms](LICENSE) reserve rights in original content and code. Third-party terms are separate. The site requests that crawlers stay away. GitHub Pages serves this project under a subpath, so the project’s robots.txt cannot control crawling of the host. Pages also include a noindex directive.
 
 [Streaming challenges](https://jubrad.github.io/dataflotilla-site/) · [Flow lab](https://jubrad.github.io/dataflotilla-site/lab.html) · [Empty database](https://jubrad.github.io/dataflotilla-site/database.html) · [Guided tour](https://jubrad.github.io/dataflotilla-site/database.html#guide) · [Live café demo](https://jubrad.github.io/dataflotilla-site/cafe.html)
 
