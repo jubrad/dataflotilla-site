@@ -21,7 +21,8 @@ async function page(seat){
   if(seat){
     await p.setInputFiles('#file',join(directory,seat+'.invite.json'));
     await p.waitForFunction(()=>document.querySelector('#mode').textContent.startsWith('S3'));
-    await p.waitForFunction(()=>![...document.querySelectorAll('.lane small')].some(el=>el.textContent.includes('Reading')));
+    await p.waitForFunction(()=>document.querySelector('#total').textContent!=='—');
+    assert.ok(!(await p.innerText('#boats')).includes('Reading…'));
   }
   return p;
 }
@@ -69,6 +70,7 @@ try{
     await Promise.all([b,c].map(p=>waitTotal(p,1+cStep+next)));
     await c.close();
     const fresh=await page('c');
+    assert.equal(await getTotal(fresh),1+cStep+next);
     await waitTotal(fresh,1+cStep+next);
     assert.equal(await fresh.innerText('.lane:nth-child(2) small'),'Invalid move');
     console.log('PASS Three isolated browsers agreed, retracted a corrupt source, kept racing and recovered after reopening.');

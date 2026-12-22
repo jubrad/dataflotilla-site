@@ -29,7 +29,7 @@ function paint(g){
   const scores=[0,0,0];
   for(const {values:[boat,miles]} of g.db.query('SELECT * FROM standings').rows)scores[boat]=miles;
   const own=g.readers[g.source.seat];
-  $('total').textContent=scores.reduce((a,b)=>a+b,0);
+  $('total').textContent=g.hydrating?'—':scores.reduce((a,b)=>a+b,0);
   const lead=Math.max(...scores);
   for(const [i,r] of g.readers.entries()){
     const lane=lanes[i],mine=i===g.source.seat;
@@ -41,14 +41,14 @@ function paint(g){
     lane.querySelector('b').textContent=r.reason?'—':scores[i]+' nm';
     blocks[i].textContent=(r.blocked?'Restore ':'Block ')+names[i];
     blocks[i].setAttribute('aria-pressed',String(r.blocked));
-    blocks[i].disabled=r.bad || g.expired;
+    blocks[i].disabled=g.hydrating || r.bad || g.expired;
   }
-  $('sail').disabled=!!(g.sending || own.loading || own.reason || own.cursor===turns || g.expired);
+  $('sail').disabled=!!(g.hydrating || g.sending || own.loading || own.reason || own.cursor===turns || g.expired);
   $('turn').textContent=own.reason || (own.cursor===turns?'Finished':'Move '+(own.cursor+1)+' / '+turns);
   $('crew').textContent=names[g.source.seat]+' · Aim for +5';
   const done=g.readers.every(r=>r.cursor===turns || r.bad);
   const winners=names.filter((_,i)=>scores[i]===lead).join(' & ');
-  $('status').textContent=g.expired?'Invite expired. Showing the last standings.':g.note ||
+  $('status').textContent=g.hydrating?'Checking all three streams…':g.expired?'Invite expired. Showing the last standings.':g.note ||
     (done && lead?winners+' finished on top with '+lead+' nm.':g.source.room?
       'Shared race · Reading every 4 seconds. Only confirmed moves count.':
       'Press Space or catch a gust as the needle crosses the center.');
@@ -97,14 +97,18 @@ async function start(file){
     db.execute('CREATE TABLE gusts (id BIGINT PRIMARY KEY, boat BIGINT NOT NULL, miles BIGINT NOT NULL)');
     db.execute(document.querySelector('pre code').textContent);
     game?.db.close();
-    const g=game={source,db,readers:names.map(()=>({cursor:0,revision:0}))};
+    const g=game={source,db,hydrating:true,readers:names.map(()=>({cursor:0,revision:0}))};
     $('mode').textContent=file?'S3 · '+source.room.slice(0,6):'Practice';
     $('reset').textContent=file?'Leave race':'New race';
     $('instructions').textContent=file?'Sail against two other crews. Each boat gets 12 gusts. Farthest wins.':
       'Race two computer crews. Time your gusts to sail the farthest in 12 turns.';
     $('detail').textContent=file?'Three private S3 streams feed this tab’s Skiff database. Invite expires at '+
       new Date(source.expires).toLocaleTimeString()+'.':'Each tab runs its own Skiff database in WebAssembly. Practice moves stay in memory.';
-    await Promise.all(names.map((_,i)=>sync(g,i)));
+    const initial=names.map((_,i)=>sync(g,i));
+    paint(g);
+    await Promise.all(initial);
+    g.hydrating=false;
+    paint(g);
   }catch{
     $('status').textContent=file?'Cannot open this invite. Check the file and expiration.':'Could not start Skiff. Reload to retry.';
   }finally{
@@ -151,7 +155,7 @@ document.addEventListener('keydown',e=>{
 });
 setInterval(()=>{
   const g=game;
-  if(!g?.source.room || g.expired || g.sending)return;
+  if(!g?.source.room || g.expired || g.hydrating || g.sending)return;
   if(Date.now()>=g.source.expires){g.expired=true;paint(g);return}
   if(!document.hidden){
     names.forEach((_,i)=>void sync(g,i));
