@@ -1,3 +1,4 @@
+import {verifyTide} from './tide.test.mjs';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {WASI} from 'node:wasi';
@@ -14,3 +15,5 @@ function open() {
 }
 verifyLessons(open);
 await verifyFlows(open);
+
+verifyTide(open());

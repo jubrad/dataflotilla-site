@@ -1,3 +1,4 @@
+import {checkTide} from './tide.test.mjs';
 import {checkCluster} from './cluster.test.mjs';
 import {checkGuides} from './guides.test.mjs';
 import {checkHow} from "./how.test.mjs";
@@ -254,3 +255,5 @@ try {
 } finally {
   await browser.close();
 }
+
+await checkTide(base);

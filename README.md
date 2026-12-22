@@ -10,6 +10,10 @@
 
 The chapters are readable without downloading WebAssembly. Open **Playgrounds** for the interactive examples. The challenges have their own **Challenge help**.
 
+## Tide Chase
+
+[Steer a school or skipper a boat](https://jubrad.github.io/dataflotilla-preview/tide.html) in a live ocean chase. One running SQL query decides who can see whom, which fish are feeding and what the net catches. [Play together and inspect the dataflow](TIDE.md).
+
 ## Hidden Shoals
 
 [Hide a whale, a shark and a school of fish](https://jubrad.github.io/dataflotilla-preview/shoals.html). Pass the screen to a friend or [host a private series](SHOALS.md) on two devices. Each rematch swaps the keeper and fisher. Skiff maintains the count of unique tiles found for each animal.
