@@ -1,7 +1,8 @@
 import {open} from './engine.js';
 import {W,H,DT,STROKE,CLOSE,FISH,BLOOMS,CATCH,TIME,sql,sensor,create,project,command,step,predict,clamp,water} from './tide-game.js';
 import {ocean} from './tide-art.js';
-import {localLink,rtcLink} from './tide-peer.js';
+import qrcode from 'qrcode-generator';
+import {localLink,rtcLink,discover,roomCode,parseRoom,roomLink} from './tide-peer.js';
 
 const $=id=>document.getElementById(id);
 function text(id,value){if($(id).textContent!==value)$(id).textContent=value}
@@ -58,7 +59,7 @@ function paintHUD(){
   const seconds=Math.max(0,Math.ceil(TIME-s.time));
   text('clock',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
   const sight=s.visible.length?s.visible.length+' in sight':'Out of sight';
-  text('role',(connected?'Round '+round+' · ':'')+name(role)+' · '+(ready?'Choose a side':(FISH-s.caught)+' swimming · '+sight));
+  text('role',phase==='waiting'?'Joining match…':(connected?'Round '+round+' · ':'')+name(role)+' · '+(ready?'Choose a side':(FISH-s.caught)+' swimming · '+sight));
   const warning=s.boat?.net;
   let tip=fish?'Swim to the green bloom. Keep four fish inside to feed.':'Aim ahead of the school. Your boat will sail over and throw.';
   if(ready)tip=fish?'Lead the school to five blooms. Dodge the net along the way.':'Catch ten fish or guard the blooms for a minute. Click to sail and cast.';
@@ -134,6 +135,7 @@ function startPeer(){
 function onMessage(msg){
   if(!msg||!peer)return;
   lastPacket=now();
+  if(msg.type==='ready'&&guest&&!connected){startPeer();peer.send({type:'hello'});return}
   if(msg.type==='hello'&&!guest){startPeer();return}
   if(msg.type==='ping')return peer.send({type:'pong',at:msg.at});
   if(msg.type==='pong'){lag=clamp(Math.round((now()-msg.at)*1000),0,9999);return}
@@ -229,32 +231,127 @@ function loop(){
   requestAnimationFrame(loop);
 }
 
-// Offers stay in the fragment until this page loads. A connection is opened
-// only after the invited player explicitly accepts.
+// Invitations are fragments, removed from the address bar on load.
+// Joining another device always requires a click before signaling.
 const offer=hash.startsWith('offer=')?hash.slice(6):'';
+let invite=hash.startsWith('room=')?parseRoom(hash.slice(5)):'';
+const pretty=key=>key.slice(0,4)+' '+key.slice(4);
 function message(value){text('message',value)}
+let leaveLobby,joinTimer;
+function leave(){
+  leaveLobby?.();leaveLobby=null;clearTimeout(joinTimer);
+}
+function panel(id){
+  leave();
+  for(const key of ['choices','waiting','invited','exchange','joiner'])$(key).hidden=key!==id;
+  $('backRoom').hidden=id==='choices';
+  message('');
+}
+function choices(){
+  panel('choices');
+  text('choice',name(role));
+  leaveLobby=discover(role,(side,request)=>{
+    $('nearby').hidden=!side;
+    if(!side)return;
+    text('nearby','Join another tab as '+name(other(side)));
+    $('nearby').onclick=()=>{
+      const key=crypto.randomUUID();
+      guest=true;peer=localLink(key,false,onMessage);
+      request(key);panel();message('Joining another tab…');
+      joinTimer=setTimeout(()=>retry('That tab is no longer available.'),5000);
+    };
+  },key=>{
+    panel();guest=false;peer=localLink(key,true,onMessage);
+    peer.send({type:'ready'});
+    joinTimer=setTimeout(()=>retry('That tab is no longer available.'),5000);
+  });
+}
 function pairing(joining=false){
   if(phase==='play')pause();
-  $('choices').hidden=joining;$('joiner').hidden=!joining;
-  $('exchange').hidden=true;text('choice',name(role));message('');
+  if(joining&&invite){panel('invited');text('invitation',pretty(invite))}
+  else if(joining)panel('joiner');
+  else choices();
   $('pair').showModal();
 }
+function cancelPair(){
+  leave();serial++;
+  peer?.close();peer=null;guest=false;
+  $('code').value=$('reply').value=$('roomLink').value='';
+}
+function retry(reason){
+  cancelPair();choices();message(reason);
+}
+$('backRoom').onclick=()=>retry('');
 $('friend').onclick=()=>pairing();
 $('pair').addEventListener('close',()=>{
-  if(!connected&&peer)stop();
-  $('code').value=$('reply').value='';
+  leave();
+  if(!connected)cancelPair();
+  $('code').value=$('reply').value=$('roomLink').value='';
 });
+function ticket(key){
+  panel('waiting');
+  const link=location.origin+location.pathname+'#room='+key;
+  $('roomLink').value=link;$('roomLink').hidden=true;
+  text('roomNumber',pretty(key));
+  const qr=qrcode(0,'M');
+  qr.addData(link);qr.make();
+  const n=qr.getModuleCount(),canvas=$('qr'),ctx=canvas.getContext('2d');
+  canvas.width=canvas.height=(n+8)*6;
+  ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#10393b';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)
+    if(qr.isDark(y,x))ctx.fillRect((x+4)*6,(y+4)*6,6,6);
+  $('shareRoom').hidden=!navigator.share;
+  message('Waiting for a friend… Room expires in 5 minutes.');
+}
+$('copyRoom').onclick=async()=>{
+  const input=$('roomLink');
+  try{await navigator.clipboard.writeText(input.value);message('Link copied. Waiting for a friend…')}
+  catch{input.hidden=false;input.select();message('Copy the selected link.')}
+};
+$('shareRoom').onclick=async()=>{
+  try{await navigator.share({title:'Tide Chase',url:$('roomLink').value})}
+  catch(e){if(e.name!=='AbortError')$('copyRoom').click()}
+};
+function connectRoom(key,joining){
+  if(!key)return message('Enter the eight characters shown in your friend’s room.');
+  panel();guest=joining;
+  const token=++serial;
+  message(joining?'Joining room…':'Opening a private room…');
+  try{
+    peer=roomLink(key,joining,{
+      ready:()=>{if(token===serial)ticket(key)},
+      connected:()=>{if(token===serial)startPeer()},
+      receive:onMessage,
+      failed:reason=>{if(token===serial)connected?lose():retry(reason)}
+    });
+  }catch{retry('Could not start WebRTC. Try a second window.')}
+}
+$('hostRoom').onclick=()=>connectRoom(roomCode(),false);
+$('acceptRoom').onclick=()=>connectRoom(invite,true);
+// Opening a different fragment in an existing game tab skips a page load.
+window.addEventListener('hashchange',()=>{
+  if(!location.hash.startsWith('#room='))return;
+  const next=parseRoom(location.hash.slice(6));
+  history.replaceState(null,'',location.pathname);
+  if(!next||peer||!['preview','paused','loading'].includes(phase))return;
+  invite=next;
+  if(scan)pairing(true);
+});
+$('joinRoom').onsubmit=e=>{
+  e.preventDefault();connectRoom(parseRoom($('roomInput').value),true);
+};
 $('second').onclick=()=>{
   const id=crypto.randomUUID();
   const win=window.open('./tide.html#window='+id,'_blank','popup,width=910,height=810');
   if(!win)return message('Allow pop-ups for this site and try again.');
   peer=localLink(id,true,onMessage);
-  $('choices').hidden=true;message('Move the second window beside this one. Waiting for it to load…');
+  panel();message('Move the second window beside this one. Waiting for it to load…');
 };
 async function exchange(joining){
   const token=++serial;
   guest=joining;
-  $('choices').hidden=$('joiner').hidden=true;
+  panel();
   message('Gathering connection details…');
   try{
     peer=rtcLink(onMessage,()=>{if(serial===token)startPeer()},()=>{if(serial===token)lose()});
@@ -262,7 +359,7 @@ async function exchange(joining){
     if(serial!==token)return;
     $('code').value=joining?code:location.href.split('#')[0]+'#offer='+code;
     text('instructions',joining?'Send this reply back to the host.':'Send your friend this private link.');
-    $('exchange').hidden=false;$('finish').hidden=joining;
+    panel('exchange');$('finish').hidden=joining;
     message(joining?'Waiting for the host to connect.':'');
   }catch{if(token===serial)message('Could not create the connection. Close and retry on a local network.')}
 }
@@ -281,7 +378,7 @@ open().then(db=>{
   if(/^window=[a-f0-9-]{36}$/.test(hash)){
     guest=true;peer=localLink(hash.slice(7),false,onMessage);
     startPeer();peer.send({type:'hello'});
-  }else if(offer)pairing(true);
+  }else if(invite||offer)pairing(true);
 }).catch(()=>{
   $('error').hidden=false;text('error','Could not open the live Skiff view. Reload the page to retry.');
 });

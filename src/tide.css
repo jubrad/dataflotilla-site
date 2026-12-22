@@ -61,3 +61,18 @@ dialog label{display:block;margin:14px 0 6px}
 @media(max-height:790px){nav{height:50px}.heading{padding:9px 0}.hud{padding-block:8px}.guide{min-height:67px;padding-block:9px}.guide p{font-size:14px}summary{padding-block:10px}}
 @media(max-width:770px){nav,main{width:96%}.stat{flex-direction:column;align-items:start;gap:4px}.catch{align-items:end}.stat i{width:12px;height:6px}#captures i{width:5px}.other{display:none}.roles button{font-size:12px;padding:8px}.controls{gap:4px}.controls button{font-size:12px;padding:8px}.guide{padding:12px}.hud{padding:10px 14px}.inspect{grid-template-columns:1fr}.guide p{font-size:13px}}
 @media(max-width:590px){.heading{flex-wrap:wrap;gap:6px}.roles{order:3;width:100%}.roles button{flex:1;justify-content:center}.brand{font-size:16px;gap:5px}.brand img{width:27px}nav{gap:5px}nav button{font-size:12px;padding:8px}.guide{display:block}#meter{width:100%;display:flex;align-items:center;gap:9px;white-space:nowrap;margin-top:10px}progress{margin:0}#start{width:100%;margin-top:10px;padding:10px}.guide p{font-size:14px}.stat,.stat span{font-size:12px}.stat span{margin-left:0}time{font-size:17px}#game{border-radius:15px}#veil div{padding:12px}#veil h2{font-size:25px}#reason{font-size:13px;margin-bottom:9px}#again{padding:8px}#view,summary{font-size:11px}footer{gap:12px}#view{max-width:50%;text-align:right}}
+#hostRoom,#nearby,#acceptRoom{width:100%;padding:13px}
+#pair #nearby{color:var(--ink);background:#cfefdb;margin-top:15px}
+.joinRow,.alternatives,.ticket{display:flex;align-items:center;gap:10px}
+#pair input{font:600 17px var(--mono);color:var(--ink);border-radius:10px;border:1px solid #b4cfc7;min-width:0;padding:10px 12px;width:100%}
+#roomInput{letter-spacing:.1em;text-transform:uppercase}
+.alternatives{justify-content:space-between;margin-top:18px;padding-top:13px;border-top:1px solid var(--rim);flex-wrap:wrap}
+#pair .alternatives button,#pair #backRoom{background:none;color:#265e56;border:0;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.ticket{background:white;border-radius:16px;padding:10px;flex-wrap:wrap;justify-content:center;gap:14px}
+#qr{width:146px;height:146px;cursor:default;image-rendering:pixelated}
+#roomNumber{display:block;font:700 24px var(--mono);margin:4px 0 12px}
+.ticket button{padding:9px 11px}
+#pair #roomLink{margin-top:10px;font-size:12px}
+#pair #message{color:var(--muted);font-size:14px}
+#message:empty{display:none}
+@media(max-width:460px){#pair{padding:20px}.ticket{text-align:center;gap:5px;padding:14px}.alternatives{gap:6px}}

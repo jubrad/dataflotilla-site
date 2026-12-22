@@ -9,11 +9,25 @@ Sight extends 120 units around the boat on a 1,000-unit-wide ocean. Each fish fa
 
 ## Two players
 
-**Second window** opens the other side on this device. Arrange both windows so both stay visible. They exchange messages over a BroadcastChannel.
+### Different devices
 
-**Create a link** starts a direct WebRTC connection. Send the private link to the second player. They open it, choose **Join match** and send back the reply code. Paste that into the original window and connect. Keep both tabs open and visible. A match lives in the host's tab and ends if the connection is lost. Both players can accept a rematch without another link.
+1. Pick School or Skipper, then **Play a friend → Create room**.
+2. Show your friend the QR code, send the invite link, or read out the eight characters. They can type those into **Play a friend → Join room**.
+3. A link or QR opens an invitation. Tap **Join match**. The game starts when the connection opens. No reply is needed.
 
-Use a trusted peer on the same local network. The link and reply contain connection information. The app uses no external signaling service, STUN server or TURN relay. NAT, browser settings or network isolation can prevent a direct connection. The host runs the full simulation and could inspect or alter it. Hidden positions are omitted from guest updates during play. This is a friendly game.
+An unused room expires after five minutes. Keep the host tab open. The first person to use the code gets the other seat. Treat the invitation like a private link. Closing the invitation or returning to the menu withdraws the room.
+
+### Same browser
+
+Open **Play a friend** in two tabs of the same browser profile. Tap **Join another tab** in one of them. Alternatively, **Open a second window** creates the other side for you. Keep both windows visible. Discovery and play use BroadcastChannel locally. Tabs in separate profiles or devices need a room.
+
+### Where the messages go
+
+* Creating or joining a room contacts [PeerJS Cloud](https://peerjs.com/client/getting-started) to exchange WebRTC connection details. Google STUN helps the browsers find a network path. The signaling sockets close when the direct data channel opens. There is no TURN relay. Isolated networks, firewalls or some NATs can block direct play. Try the same Wi-Fi.
+* **Manual pairing** uses the original long link and reply code, with no external signaling service or STUN. Use this on a local network if the room service is unavailable.
+* The host runs the simulation and Skiff query. Guests send controls and receive their view. Tide Chase has no S3 journal. Losing the host ends play. Rematches keep the same connection and swap roles.
+
+Play with someone you trust. Connecting can reveal network addresses, and the host can inspect or change the simulation. A room code is a temporary address, not an identity check.
 
 ## Inside the live view
 
@@ -29,4 +43,10 @@ Run `npm ci`, `npm run build`, then `npm run serve`. In another terminal with Ch
 
 ```sh
 node --input-type=module -e "import {checkTide} from './tide.test.mjs'; await checkTide('http://127.0.0.1:8285/',true)"
+```
+
+The default suite includes local tab discovery. Run the following opt-in test to exercise the public room service with two independent Chrome contexts. It checks a canceled room, joining via link and code, and continued play after both signaling sockets close.
+
+```sh
+node --input-type=module -e "import {checkRooms} from './tide.test.mjs'; await checkRooms('http://127.0.0.1:8285/',true)"
 ```

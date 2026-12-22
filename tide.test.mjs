@@ -181,3 +181,70 @@ export async function checkTide(base,remote=false){
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 }
+
+// Browser-only discovery is part of the offline suite. Exercise the public
+// signaling service only on request, with separate browser storage contexts.
+export async function checkRooms(base,online=false){
+  const browser=await chromium.launch({channel:'chrome'});
+  const url=new URL('tide.html',base).href;
+  const errors=[],sockets=[];
+  const wait=(p,selector,part)=>p.waitForFunction(([s,v])=>document.querySelector(s).textContent.includes(v),[selector,part]);
+  try{
+    const a=await (await browser.newContext()).newPage(),b=online?await browser.newPage():await a.context().newPage();
+    await b.setViewportSize({width:390,height:844});
+    for(const p of [a,b]){
+      p.setDefaultTimeout(16000);
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('websocket',s=>sockets.push(s));
+      await p.goto(url);await p.waitForSelector('#start:enabled');
+    }
+    const play=async()=>{
+      await wait(a,'#role','Round 1 · School');
+      await wait(b,'#role','Round 1 · Skipper');
+      await a.locator('#sea').click();await b.locator('#sea').click();
+      for(const p of [a,b])await wait(p,'#role','12 swimming');
+    };
+    await a.click('#friend');await b.click('#friend');
+    await b.fill('#roomInput','abc');await b.click('#joinRoom button');
+    await wait(b,'#message','eight characters');
+    assert.equal(sockets.length,0);
+    if(!online){
+      await b.waitForSelector('#nearby');
+      await a.click('#pair .x');await b.waitForSelector('#nearby',{state:'hidden'});
+      await a.click('#friend');await b.click('#nearby');await play();
+      assert.equal(sockets.length,0);
+      console.log('Verified tab discovery, withdrawal and a shared catch without signaling.');
+    }else{
+      await a.click('#hostRoom');await a.waitForSelector('#roomNumber');
+      const expired=await a.inputValue('#roomLink');
+      await a.click('#backRoom');
+      await b.goto(expired);await b.click('#acceptRoom');
+      await wait(b,'#message','Room not found');
+      for(const [i,kind] of ['link','code'].entries()){
+        if(i){
+          for(const p of [a,b]){
+            await p.goto(url);await p.waitForSelector('#start:enabled');await p.click('#friend');
+          }
+        }
+        await a.click('#hostRoom');await a.waitForSelector('#roomNumber');
+        const code=await a.textContent('#roomNumber'),link=await a.inputValue('#roomLink');
+        assert.match(code,/^[A-Z2-9]{4} [A-Z2-9]{4}$/);
+        assert.equal(link,url+'#room='+code.replace(' ',''));
+        if(kind==='link'){
+          const count=sockets.length;
+          await b.goto(link);await b.waitForSelector('#acceptRoom');
+          assert.equal(new URL(b.url()).hash,'');
+          assert.equal(sockets.length,count);
+          await b.click('#acceptRoom');
+        }else{
+          await b.fill('#roomInput',code.toLowerCase().replace(' ','-'));
+          await b.press('#roomInput','Enter');
+        }
+        await play();
+        assert.ok(sockets.every(s=>s.isClosed()));
+        console.log('Verified '+kind+' pairing, closed signaling sockets and direct gameplay.');
+      }
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+}

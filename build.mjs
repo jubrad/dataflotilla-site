@@ -33,9 +33,13 @@ const labWorker=await bundle('lab-worker',{__WASM__:JSON.stringify(hash(wasm))})
 await bundle('lab',{__WORKER__:labWorker});
 for(const file of ['lab.css','database.css','play.css','mark.svg']) copyFileSync('src/'+file,'dist/'+file);
 const read=path=>readFileSync(path,'utf8').replace('<!-- query path -->',()=>readFileSync('src/query-path.html','utf8'));
+const licenseFiles={
+  'node_modules/qrcode-generator':'vendor/qrcode-generator-LICENSE',
+  'node_modules/webrtc-adapter':'node_modules/webrtc-adapter/LICENSE.md'
+};
 const notices=Object.entries(JSON.parse(read('package-lock.json')).packages)
   .filter(([path,dep])=>path&&!dep.dev)
-  .map(([path,dep])=>path.slice(13)+' '+dep.version+'\n'+read(path+'/LICENSE'));
+  .map(([path,dep])=>path.slice(13)+' '+dep.version+'\n'+read(licenseFiles[path]??path+'/LICENSE'));
 writeFileSync('dist/notices.txt',[read('vendor/notices.txt'),...notices].join('\n\n'));
 writeFileSync('dist/style.css',read('src/style.css')+'\n'+read('src/navigation.css')+'\n'+read('src/query-path.css'));
 for(const file of ['tide.css','shoals.css','regatta.css','cluster.css','how.css','guide.css','replay.css','lifecycle.css','surface.svg','waterline.svg','depths.svg','turn.svg','shoal.svg'])

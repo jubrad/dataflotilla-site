@@ -20,6 +20,8 @@
     "@codemirror/view": "6.44.3",
     "@lezer/highlight": "1.2.5",
     "@lezer/python": "1.1.22",
-    "@lezer/rust": "1.0.3"
+    "@lezer/rust": "1.0.3",
+    "peerjs": "1.5.5",
+    "qrcode-generator": "2.0.4"
   }
 }
