@@ -1,5 +1,5 @@
 import {open} from './engine.js';
-import {W,H,DT,STROKE,CLOSE,BLOOMS,CATCH,TIME,sql,sensor,create,project,command,step,predict,clamp,water} from './tide-game.js';
+import {W,H,DT,STROKE,CLOSE,FISH,BLOOMS,CATCH,TIME,sql,sensor,create,project,command,step,predict,clamp,water} from './tide-game.js';
 import {ocean} from './tide-art.js';
 import {localLink,rtcLink} from './tide-peer.js';
 
@@ -57,7 +57,8 @@ function paintHUD(){
   }
   const seconds=Math.max(0,Math.ceil(TIME-s.time));
   text('clock',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
-  text('role',(connected?'Round '+round+' · ':'')+name(role)+' · '+(ready?'Choose a side':s.visible.length?s.visible.length+' in sight':'Out of sight'));
+  const sight=s.visible.length?s.visible.length+' in sight':'Out of sight';
+  text('role',(connected?'Round '+round+' · ':'')+name(role)+' · '+(ready?'Choose a side':(FISH-s.caught)+' swimming · '+sight));
   const warning=s.boat?.net;
   let tip=fish?'Swim to the green bloom. Keep four fish inside to feed.':'Aim ahead of the school. Your boat will sail over and throw.';
   if(ready)tip=fish?'Lead the school to five blooms. Dodge the net along the way.':'Catch ten fish or guard the blooms for a minute. Click to sail and cast.';
@@ -192,7 +193,8 @@ function smooth(s,delta){
   function move(p,prior){
     if(!prior)return p;
     const a=p.a-prior.a;
-    return {...p,x:prior.x+(p.x-prior.x)*factor,y:prior.y+(p.y-prior.y)*factor,
+    return {...p,alpha:prior.alpha+(p.alpha-prior.alpha)*factor,
+      x:prior.x+(p.x-prior.x)*factor,y:prior.y+(p.y-prior.y)*factor,
       a:prior.a+Math.atan2(Math.sin(a),Math.cos(a))*factor};
   }
   const fish=s.fish.map(f=>move(f,smoothed?.fish.find(p=>p.id===f.id)));

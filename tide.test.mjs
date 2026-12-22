@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {create,command,step,sensor,project,CLOSE,DT,SIGHT,RADIUS,FEED,predict} from './src/tide-game.js';
+import {create,command,step,sensor,project,CLOSE,DT,SIGHT,FULL_SIGHT,CAST_RANGE,RADIUS,FEED,predict} from './src/tide-game.js';
 
 export function verifyTide(db){
   const scan=sensor(db);
@@ -16,6 +16,26 @@ export function verifyTide(db){
       assert.equal(g.feeding.has(f.id),f.alive&&near(g.bloom,FEED));
     }
   }
+  const edge=create(verify);
+  assert.ok(CAST_RANGE+RADIUS+Math.SQRT2<SIGHT);
+  const place=(id,d)=>Object.assign(edge.fish[id],{x:edge.boat.x-d,y:edge.boat.y});
+  place(0,SIGHT+1);verify(edge);
+  assert.equal(project(edge,'fish').boat,null);
+  assert.deepEqual(project(edge,'boat').fish,[]);
+  place(0,SIGHT-1);verify(edge);
+  const faint=project(edge,'boat').fish[0].alpha;
+  assert.ok(faint>0&&faint<.01);
+  assert.equal(project(edge,'fish').boat.alpha,faint);
+  place(1,(SIGHT+FULL_SIGHT)/2);verify(edge);
+  assert.deepEqual(project(edge,'boat').fish.map(f=>f.alpha),[faint,.5]);
+  assert.equal(project(edge,'fish').boat.alpha,.5);
+  assert.equal(project(edge,'boat').boat.alpha,1);
+  assert.ok(project(edge,'fish').fish.every(f=>f.alpha===1));
+  assert.ok(project(edge,'boat',true).fish.every(f=>f.alpha===1));
+  place(1,FULL_SIGHT);verify(edge);
+  assert.equal(project(edge,'fish').boat.alpha,1);
+  place(1,SIGHT+1);verify(edge);
+  assert.equal(project(edge,'fish').boat.alpha,faint);
   const g=create(verify,()=>.48);
   assert.equal(project(g,'boat').fish.length,0);
   assert.equal(project(g,'fish').boat,null);
@@ -39,11 +59,22 @@ export function verifyTide(db){
   step(g);
   assert.equal(g.caught,4);
   assert.equal(g.boat.net,null);
-  assert.equal(project(g,'boat').fish.length,12);
+  const caught=g.fish.filter(f=>!f.alive);
+  assert.equal(caught.length,4);
+  for(const role of ['boat','fish']){
+    const view=project(g,role);
+    assert.equal(view.fish.length,12);
+    for(const f of caught){
+      assert.ok(view.splash.spots.some(p=>p.x===f.x&&p.y===f.y));
+      assert.ok(!predict(view,null,.2).fish.some(p=>p.id===f.id));
+    }
+  }
   assert.ok(command(g,'fish',66,232));
   for(let i=0;i<135;i++)step(g);
   assert.equal(project(g,'boat').fish.length,0);
   assert.equal(project(g,'fish').boat,null);
+  assert.equal(project(g,'fish').splash,null);
+  assert.equal(project(g,'fish').fish.length,12);
   const round=create(verify,()=>.6);
   while(!round.end){
     command(round,'fish',round.bloom.x,round.bloom.y);
@@ -112,13 +143,16 @@ export async function checkTide(base,remote=false){
     await wait(b,'#role','in sight');
     await wait(a,'#caught','4 / 10');
     await wait(b,'#caught','4 / 10');
+    for(const p of [a,b])await wait(p,'#role','12 swimming');
     if(remote){
       const info=await a.evaluate(()=>({
         lag:document.querySelector('#view').textContent,
         hidden:window.frames.some(f=>f.boat===null),
         seen:window.frames.some(f=>f.boat?.net),
+        fading:window.frames.some(f=>f.boat?.alpha>0&&f.boat.alpha<1),
+        caught:window.frames.some(f=>f.caught===4&&f.fish.length===12&&f.splash?.spots.length===4),
       }));
-      assert.ok(info.hidden&&info.seen);
+      assert.ok(info.hidden&&info.seen&&info.fading&&info.caught);
       console.log('WebRTC with 90 ms each way:',info.lag);
       // Hold the school near the same bloom to verify authoritative results
       // through the final catch and exchange sides without a new connection.

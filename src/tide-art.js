@@ -174,6 +174,8 @@ function drawNet(c,b){
   dot(c,x,y,RADIUS,'#ff935b26');
   c.setLineDash([8,6]);arc(c,x,y,RADIUS,'#ffefd2',2);c.setLineDash([]);
   arc(c,x,y,RADIUS,'#ff7648',4,-Math.PI/2,-Math.PI/2+TAU*p);
+  // Keep the landing warning legible even when the skipper is faint.
+  c.save();c.globalAlpha=b.alpha+(1-b.alpha)*p;
   dot(c,u,v+4,8+24*p,'#063f5345',5+10*p);
   c.save();c.translate(u,v-height);c.scale(1,.67+.33*p);
   const r=8+p**2*54;
@@ -184,7 +186,7 @@ function drawNet(c,b){
     const n=i*r/5;
     path(c,`M${n} -70V70 M-70 ${n}H70`,null,'#fff3c8dc',1.4);
   }
-  arc(c,0,0,r-1,'#ef6139',4);c.restore();
+  arc(c,0,0,r-1,'#ef6139',4);c.restore();c.restore();
 }
 function pin(c,p,r,color){
   arc(c,p.x,p.y,r,color,2);
@@ -201,9 +203,40 @@ function plaque(c,x,y,msg){
   c.fillStyle='#092f3ce8';c.beginPath();c.roundRect(x-w/2,y-20,w,30,14);c.fill();
   c.fillStyle='#fff8d9';c.fillText(msg,x,y);
 }
+// Composite each sprite once so overlapping paint (hull, cabin, wake)
+// fades uniformly. Reuse a small scratch canvas, only in the fade band.
+function spriteLayer(c,paint,r){
+  const layer=document.createElement('canvas');
+  layer.width=layer.height=r*4;
+  const ctx=layer.getContext('2d');
+  return (obj,t)=>{
+    if(obj.alpha>=1)return paint(c,obj,t);
+    if(obj.alpha<=0)return;
+    ctx.setTransform(2,0,0,2,2*r,2*r);
+    ctx.clearRect(-r,-r,2*r,2*r);
+    ctx.translate(-obj.x,-obj.y);
+    paint(ctx,obj,t);
+    c.save();c.globalAlpha=obj.alpha;
+    c.drawImage(layer,obj.x-r,obj.y-r,2*r,2*r);
+    c.restore();
+  };
+}
+function bubbles(c,splash,time){
+  const q=clamp((time-splash.at)/.65,0,1);
+  c.save();c.globalAlpha=1-q;
+  for(const {x,y} of splash.spots){
+    arc(c,x,y,4+q*17,'#fff2ad',2);
+    for(let j=0;j<6;j++){
+      const a=TAU*j/6,r=6+q*18;
+      arc(c,x+r*Math.cos(a),y+r*Math.sin(a)-q*22,1.5+j%3,'#f3ffff',1.5);
+    }
+  }
+  c.restore();
+}
 export function ocean(canvas){
   const c=canvas.getContext('2d',{alpha:false});
   const pic=sea(2);
+  const drawFish=spriteLayer(c,fish,24),drawBoat=spriteLayer(c,skipper,90);
   const rand=seedRandom(),sparkles=Array.from({length:240},()=>[rand()*W,rand()*H,rand()*TAU]);
   return (s,t,aim)=>{
     const px=Math.min(2,Math.max(1,window.devicePixelRatio));
@@ -222,18 +255,28 @@ export function ocean(canvas){
     if(!s)return;
     const b=s.boat;
     if(b){
+      c.save();c.globalAlpha=b.alpha;
       dot(c,b.x,b.y,SIGHT,'#effffd15');
-      c.setLineDash([6,9]);arc(c,b.x,b.y,SIGHT,'#e6ffff90',1.5);c.setLineDash([]);
+      c.setLineDash([6,9]);arc(c,b.x,b.y,SIGHT,'#e6ffff90',1.5);c.restore();
     }
     bloom(c,s.bloom,s.meter,t);
     if(s.role==='boat'&&b?.goal){
       c.setLineDash([4,6]);path(c,`M${b.x} ${b.y} L${b.goal.x} ${b.goal.y}`,null,'#fff6cbbe',2);c.setLineDash([]);
       pin(c,b.goal,14,'#fff5cc');
     }else if(s.role==='fish'&&s.target&&!s.preview)pin(c,s.target,11+Math.sin(t*4)*2,'#fff6c8');
-    for(const f of s.fish)dot(c,f.x+3,f.y+6,10,'#00395563',4,f.a);
-    if(b)dot(c,b.x+4,b.y+7,32,'#00324c7c',15,b.a);
-    for(const f of s.fish)fish(c,f,t);
-    if(b)skipper(c,b,t);
+    c.save();
+    for(const f of s.fish){
+      c.globalAlpha=f.alpha;
+      dot(c,f.x+3,f.y+6,10,'#00395563',4,f.a);
+    }
+    if(b){
+      c.globalAlpha=b.alpha;
+      dot(c,b.x+4,b.y+7,32,'#00324c7c',15,b.a);
+    }
+    c.restore();
+    for(const f of s.fish)drawFish(f,t);
+    if(b)drawBoat(b,t);
+    if(s.splash)bubbles(c,s.splash,s.time);
     if(b?.net)drawNet(c,b);
     if(s.flash&&s.flash.msg!=='Bloom +1'){
       const age=1.45-s.flash.until+s.time;

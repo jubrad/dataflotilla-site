@@ -42,7 +42,7 @@
 <details id="inside">
 <summary><span><i></i> Skiff live view</span><span id="view">Starting…</span></summary>
 <div class="inspect">
-<div><h3>What can you see?</h3><p>The host updates fish and boat positions 30 times a second. Skiff keeps this query running in WebAssembly. Each fish that crosses the sight line appears or disappears from the skipper’s screen. The same query checks the catch at splashdown.</p>
+<div><h3>What can you see?</h3><p>The host updates fish and boat positions 30 times a second. Skiff keeps this query running in WebAssembly. Skiff determines which fish are inside the sight circle. Nearby fish look clear and distant ones fade into the water. The same query checks the catch at splashdown.</p>
 <div id="metrics"></div><ol id="events"></ol></div>
 <pre><code id="sql"></code></pre>
 </div>
@@ -52,8 +52,8 @@
 <dialog id="rules"><form method="dialog"><button class="x" aria-label="Close">×</button></form>
 <small>One minute · Two sides</small><h2>How to play</h2>
 <p><b>School.</b> Tap the water to swim there. Keep four fish in a green plankton bloom until its ring fills. Eat five blooms before time runs out. Aim away from an incoming net to dart.</p>
-<p><b>Skipper.</b> Tap where you expect fish to be. Your boat sails into range and throws automatically. At splashdown, the net takes up to four fish. Catch ten or keep the school from eating five blooms for 60 seconds.</p>
-<p><b>Look for the dashed circle.</b> The skipper sees only fish inside it. The school sees the boat when at least one fish is inside. Both can see the next bloom.</p>
+<p><b>Skipper.</b> Tap where you expect fish to be. Your boat sails into range and throws automatically. At splashdown, up to four fish disappear in a burst of bubbles. Catch ten or keep the school from eating five blooms for 60 seconds.</p>
+<p><b>Look for the dashed circle.</b> Fish and boat fade into view as they approach. The closest fish gives the whole school a view of the boat. Both can see the next bloom.</p>
 <p>Steering takes a short stroke. When the bar fills, you can change direction again. On a keyboard, aim with the arrows and press Enter.</p>
 </dialog>
 <dialog id="pair"><form method="dialog"><button class="x" aria-label="Close">×</button></form>

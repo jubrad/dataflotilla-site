@@ -5,7 +5,7 @@
 * **School** — guide sixteen fish to five green blooms before the minute runs out. A bloom needs four fish feeding together for 0.8 seconds. Aim away from a splash zone to get one burst of speed per throw.
 * **Skipper** — sail toward the selected spot and throw automatically when in range. Catch ten fish or run down the clock. Only fish inside the circle at splashdown count. The closest four fit. Use the 3.5-second reload to reposition.
 
-Each side sees the other only when a fish enters the dashed circle around the boat. The view before play shows both sides. Rematches swap roles.
+Sight extends 120 units around the boat on a 1,000-unit-wide ocean. Each fish fades into view between 120 and 72 units. The school sees the boat as clearly as its closest fish does. The skipper sails within 32 units of the target before throwing, so the entire 86-unit splash radius fits inside sight. The landing ring stays bright for a dodge. Caught fish disappear at impact, leaving a brief trail of bubbles and a smaller count of swimmers. The view before play shows both sides. Rematches swap roles.
 
 ## Two players
 

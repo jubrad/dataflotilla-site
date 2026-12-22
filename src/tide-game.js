@@ -1,7 +1,10 @@
 // World units are independent of pixel density. A single host advances the
 // simulation; the two players only receive their role's projection.
 export const W=1000,H=560,DT=1/30,FISH=16,CATCH=10,BLOOMS=5,TIME=60;
-export const SIGHT=197,RADIUS=86,CLOSE=1.12,FEED=55;
+export const SIGHT=120,FULL_SIGHT=72,RADIUS=86,CLOSE=1.12,FEED=55;
+// Keep the entire splash zone within mutual sight, even with integer
+// rounding in the sensor. A fish at risk must get the dodge warning.
+export const CAST_RANGE=SIGHT-RADIUS-2;
 export const islands=[[0,0,102],[1000,560,116],[-22,530,90],[994,-25,78]];
 export const STROKE=.38;
 export const sql=`SELECT id,
@@ -123,7 +126,7 @@ function sail(g){
   if(b.net){b.net.age+=DT;return}
   if(!b.goal){b.v=0;return}
   const d=distance(b,b.goal);
-  if(d<85){
+  if(d<CAST_RANGE){
     b.v=0;
     if(!b.cool){
       b.net={age:0,...b.goal};b.a=Math.atan2(b.goal.y-b.y,b.goal.x-b.x);g.casts++;b.goal=null;
@@ -174,7 +177,13 @@ export function step(g,bot){
     // The instant the thrown net lands decides the catch. Re-scan in the
     // same simulation step so vanished fish cannot feed or remain visible.
     const nearest=[...g.inside].sort((i,j)=>distance(g.fish[i],b.net)-distance(g.fish[j],b.net)).slice(0,4);
-    for(const id of nearest)g.fish[id].alive=false;
+    // Retain stable row IDs for the sensor. Only a short-lived bubble
+    // effect remains at each last position, even if a bloom scores too.
+    g.splash={at:g.time,spots:nearest.map(id=>{
+      const f=g.fish[id];
+      f.alive=false;
+      return {x:f.x,y:f.y};
+    })};
     const n=nearest.length;
     g.caught+=n;
     event(g,n?'+'+n+' caught':'Empty net',b.net.x,b.net.y);
@@ -196,11 +205,25 @@ export function step(g,bot){
 export function project(g,role,overview=false){
   const b=g.boat,showAll=overview||!!g.end;
   const boatSeen=showAll||role==='boat'||g.visible.size>0;
-  const fish=g.fish.filter(f=>f.alive&&(showAll||role==='fish'||g.visible.has(f.id)));
-  const boat=boatSeen?{x:b.x,y:b.y,a:b.a,v:b.v,cool:role==='boat'?b.cool:0,
+  // The query decides which coordinates can leave the host. Within
+  // that boundary, blend each fish independently and use the nearest
+  // swimmer's view of the boat for the whole school.
+  let boatAlpha=showAll||role==='boat'?1:0;
+  const fish=[];
+  for(const f of g.fish){
+    if(!f.alive)continue;
+    const seen=g.visible.has(f.id);
+    if(!seen&&!showAll&&role==='boat')continue;
+    const u=seen?clamp((SIGHT-distance(f,b))/(SIGHT-FULL_SIGHT),0,1):0;
+    const alpha=u*u*(3-2*u);
+    boatAlpha=Math.max(boatAlpha,alpha);
+    fish.push({...f,alpha:showAll||role==='fish'?1:alpha});
+  }
+  const boat=boatSeen?{alpha:boatAlpha,x:b.x,y:b.y,a:b.a,v:b.v,cool:role==='boat'?b.cool:0,
     net:b.net?{age:b.net.age,x:b.net.x,y:b.net.y}:null,goal:role==='boat'?b.goal:null}:null;
   const flash=g.flash?.until>g.time?g.flash:null;
   return {role,time:g.time,tick:g.tick,writes:g.writes,caught:g.caught,score:g.score,
+    splash:g.splash&&g.time-g.splash.at<.65?g.splash:null,
     visible:[...g.visible],inside:g.inside.size,casts:g.casts,end:g.end,fish,boat,
     bloom:g.bloom,meter:g.meter,target:role==='fish'?g.target:null,
     flash:flash&&(boatSeen||flash.msg==='Bloom +1')?flash:null};
@@ -217,7 +240,7 @@ export function predict(frame,input,seconds){
   for(let i=0;i<steps;i++){
     if(s.role==='fish')swim(s);
     // A predicted destination must not start an unconfirmed cast.
-    if(s.role==='boat'&&!s.boat.net&&s.boat.goal&&distance(s.boat,s.boat.goal)>=85)sail(s);
+    if(s.role==='boat'&&!s.boat.net&&s.boat.goal&&distance(s.boat,s.boat.goal)>=CAST_RANGE)sail(s);
     if(s.boat?.net)s.boat.net.age=Math.min(CLOSE,s.boat.net.age+DT);
   }
   s.visible=frame.visible;
