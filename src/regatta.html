@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.s3.us-east-1.amazonaws.com; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Windward · A Skiff regatta</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./regatta.css">
+<script defer src="./regatta.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="https://jubrad.github.io/dataflotilla-site/"><img alt="" src="./mark.svg" width="37" height="37">Dataflotilla</a>
+<div class="tools"><span id="mode" class="pill">Practice</span><button id="join">Open invite</button>
+<input id="file" type="file" accept=".json" hidden><button id="reset">New race</button></div>
+</div></header>
+<main class="wrap">
+<div class="intro"><div><p class="eyebrow">Skiff &nbsp; / &nbsp; Multiplayer experiment</p>
+<h1>Windward</h1><p id="instructions">Race two computer crews. Time your gusts to sail the farthest in 12 turns.</p></div>
+<div class="total"><p class="eyebrow">Fleet distance</p><strong id="total">—</strong> nm</div></div>
+<div class="course" aria-label="Race course">
+<div class="axis"><span>NAUTICAL MILES</span><div><span>0</span><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
+<div id="boats"></div>
+<div class="helm">
+<div><div class="line"><b id="crew">Opening Skiff…</b><span id="turn"></span></div>
+<div id="meter" aria-hidden="true"><span>+1</span><span>+3</span><span>+5</span><span>+3</span><span>+1</span><i></i></div></div>
+<button disabled id="sail">Catch gust <kbd>Space</kbd></button>
+</div></div>
+<p id="status" role="status">Preparing the live standings…</p>
+<section class="grid">
+<article class="card"><h2>Drop a boat</h2>
+<p>Each boat writes its own stream. Block one on this screen and watch Skiff subtract its entire distance. Restore it to replay the missing moves.</p>
+<div id="blocks"></div></article>
+<article class="card"><h2>Live standings</h2>
+<pre><code>CREATE MATERIALIZED VIEW standings AS
+SELECT boat, SUM(miles) AS distance
+FROM gusts GROUP BY boat;</code></pre>
+<p id="detail">Each tab runs its own Skiff database in WebAssembly.</p></article>
+</section>
+<details><summary>How do I race with friends?</summary>
+<p>The organizer creates three private, expiring JSON invites. Open your own file on this page. Keep it private. Anyone holding it can play your boat and read the race while it’s valid. Reopen it to rejoin.</p>
+<p>Every tab reads the same three S3 streams. A bad move disqualifies only its own boat. Failed reads temporarily remove that boat. A crew that simply stops playing keeps its recorded distance. Standings can differ briefly as each tab catches up.</p>
+</details>
+<footer><a href="https://jubrad.github.io/dataflotilla-site/cluster.html">Cluster lab ↗</a><a href="./license.txt">Site terms</a><a href="./notices.txt">Notices</a></footer>
+</main>
+</body></html>

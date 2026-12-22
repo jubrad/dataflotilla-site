@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "serve": "python3 -m http.server 8285 --bind 127.0.0.1 --directory dist",
-    "test": "node check-engine.mjs && node test.mjs"
+    "test": "node check-engine.mjs && node test.mjs && node regatta.test.mjs"
   },
   "devDependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",

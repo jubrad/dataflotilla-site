@@ -10,6 +10,10 @@
 
 The chapters are readable without downloading WebAssembly. Open **Playgrounds** for the interactive examples. The challenges have their own **Challenge help**.
 
+## Windward
+
+[Race three boats](regatta.html) in a separate experiment. Practice runs entirely in one tab. In a shared race each browser writes one stream, reads all three directly from private S3 and maintains its own SQL standings in Skiff. [Host a race or reproduce the isolation test](REGATTA.md).
+
 ## Cluster lab
 
 [Explore high availability](https://jubrad.github.io/dataflotilla-site/cluster.html) in a separate architecture demo. Start with one node. Add two more to spread publication across workers, then kill the scheduler. The surviving publishers keep their existing assignments through the election. Pause the Sales owner for more than three seconds, watch its replacement publish the backlog, then resume the old owner. The event log shows the change in ownership. Drain a node to compare planned and unplanned handoffs.
