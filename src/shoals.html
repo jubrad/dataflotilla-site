@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.s3.us-east-1.amazonaws.com; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Hidden Shoals · Skiff</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./shoals.css">
+<script defer src="./shoals.js"></script>
+</head>
+<body>
+<header><nav><a class="brand" href="https://jubrad.github.io/dataflotilla-site/"><img alt="" src="./mark.svg" width="35" height="35">Dataflotilla</a>
+<a id="race" href="./regatta.html">Windward</a>
+<button id="help">How to play</button>
+<button id="new">New game</button>
+</nav></header>
+<main>
+<section class="mast">
+<div><div id="mode" class="kicker">Skiff &nbsp; / &nbsp; On the water</div>
+<h1>Hidden Shoals</h1></div>
+<div class="stats"><div>Round<b id="round">1</b></div><div>Casts left<b id="left">11</b></div><div>Found<b id="found">0 / 12</b></div></div>
+</section>
+<div class="layout">
+<div class="sea">
+<div id="chart"><div id="board" aria-label="Fishing grounds"></div></div>
+<div id="veil" hidden><div><span class="kicker">Hidden Shoals</span><h2 id="cover"></h2><p id="message"></p><button id="accept" hidden>I'm ready</button></div></div>
+</div>
+<aside>
+<section class="helm">
+<div id="role" class="kicker">Preparing your chart</div>
+<h2 id="title">Opening Skiff…</h2>
+<p id="tip" role="status"></p>
+<div id="setup" hidden><button id="rotate">↻ Rotate</button><button id="shuffle">Shuffle all</button></div>
+<button class="primary" id="action" disabled>Loading…</button>
+</section>
+<section class="guide"><div class="label"><h3>Field guide</h3><span id="guide-label">Tiles found</span></div>
+<div id="wildlife"></div></section>
+<div class="log"><b>Last cast</b><span id="last">No casts yet</span></div>
+</aside>
+</div>
+<footer><span>Live score by Skiff · WebAssembly</span><a href="./license.txt">Terms</a><a href="./notices.txt">Notices</a></footer>
+</main>
+<dialog id="chooser"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<div class="kicker">Hidden Shoals</div><h2>Choose your crew</h2>
+<p>Starting a new game replaces this board. You can rejoin an online game with the same invite.</p>
+<button id="pass"><b>Two players · Pass & play</b><span>Hide the animals, then pass this screen to the fisher. Swap roles each round.</span></button>
+<button id="join"><b>Online · Open invite</b><span>Play on separate devices with a pair of private files. Reuse yours for rematches.</span></button>
+<button id="solo"><b>Solo · Practice</b><span>Try your luck on a freshly shuffled reef.</span></button>
+<input type="file" id="file" accept=".json" hidden>
+<p id="notice" role="status"></p>
+<a href="https://github.com/jubrad/dataflotilla-site/blob/spike/regatta/SHOALS.md" target="_blank" rel="noopener">Host a private series ↗</a>
+</dialog>
+<dialog id="rules"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<div class="kicker">Captain’s notes</div><h2>How to play</h2>
+<p><b>Hide.</b> The reef keeper places three shapes without overlap. Choose an animal and tap the grid. Rotate it before placing, or shuffle the whole reef. Lock the board when ready.</p>
+<p><b>Seek.</b> The fisher gets 11 casts to find all 12 occupied tiles. Aim at a square and cast a 2×2 net. A ripple means empty water. Overlap is fine, but each tile scores only once. Shapes can rotate.</p>
+<p><b>Rematch.</b> Play again to swap roles. Online, both players need to accept. Keep both tabs open so the keeper can answer casts. Reopen your invite to catch up.</p>
+<p>Keyboard controls include arrow keys to aim, R to rotate, and Enter on a selected cell to place or cast.</p>
+</dialog>
+</body></html>

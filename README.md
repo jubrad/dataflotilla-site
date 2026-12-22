@@ -10,6 +10,10 @@
 
 The chapters are readable without downloading WebAssembly. Open **Playgrounds** for the interactive examples. The challenges have their own **Challenge help**.
 
+## Hidden Shoals
+
+[Hide a whale, a shark and a school of fish](https://jubrad.github.io/dataflotilla-preview/shoals.html). Pass the screen to a friend or [host a private series](SHOALS.md) on two devices. Each rematch swaps the keeper and fisher. Skiff maintains the count of unique tiles found for each animal.
+
 ## Windward
 
 [Race three boats](regatta.html) in a separate experiment. Practice runs entirely in one tab. In a shared race each browser writes one stream, reads all three directly from private S3 and maintains its own SQL standings in Skiff. [Host a race or reproduce the isolation test](REGATTA.md).

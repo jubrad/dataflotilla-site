@@ -53,3 +53,6 @@ header .wrap{justify-content:space-between}
 .intro p:last-child{display:block}
 @media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}.intro{flex-direction:row;align-items:center}}
 @media(max-width:365px){.tools button{font-size:11px;padding:6px 4px}.brand{gap:4px;font-size:15px}.brand img{width:21px}}
+
+.shoals{font-size:14px;color:var(--ink);font-weight:600;margin-right:5px}
+@media(max-width:620px){header .brand{font-size:0;gap:0}.shoals{font-size:12px}.tools{gap:4px}}
